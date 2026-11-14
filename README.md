@@ -1,56 +1,113 @@
-# Welcome to your Expo app 👋
+# BigKid
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Marketplace de servicios del hogar para Lima, Perú. El cliente busca un proveedor por categoría y distrito, envía una solicitud (con fotos), el proveedor la acepta y se coordinan por WhatsApp. Al terminar, el proveedor registra el monto y el cliente deja una reseña.
 
-## Get started
+**Stack:** Expo SDK 58 (React Native, Expo Router, TypeScript) · Supabase (Postgres + RLS, Auth con Google, Storage, Edge Functions `notify` y `delete-account`, pg_cron, pg_net) · EAS Build para Android.
 
-1. Install dependencies
+## Desarrollo local
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Requisitos: Node 20+, Docker Desktop con integración WSL activada.
 
 ```bash
-npm run reset-project
+npm install
+npx supabase start            # levanta Postgres/Auth/Storage locales y aplica las migraciones
+cp .env.example .env          # completa EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_ANON_KEY
+                              # (los valores salen de `npx supabase status`)
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Pruebas:
 
-### Other setup steps
+```bash
+npx tsc --noEmit
+npm test
+npx supabase test db
+npx -y deno test --config supabase/functions/deno.json supabase/functions/notify/
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Webhook de notificaciones push
 
-## Learn more
+Un trigger (`service_requests_notify`, migración `20261114000006_notify_webhook.sql`) llama con `pg_net` a la función `notify` en cada INSERT/UPDATE de `service_requests`. Lee dos ajustes de la base de datos:
 
-To learn more about developing your project with Expo, look at the following resources:
+- `app.notify_url`: URL de la función.
+- `app.service_role_key`: se envía como `Authorization: Bearer <key>`.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Si cualquiera está vacío, el trigger no hace nada (y nunca rompe la transacción de la solicitud).
 
-## Join the community
+Local (en Studio > SQL editor, o `psql`):
 
-Join our community of developers creating universal apps.
+```sql
+alter database postgres set app.notify_url = 'http://host.docker.internal:54321/functions/v1/notify';
+alter database postgres set app.service_role_key = '<service role key de npx supabase status>';
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Hosted:
+
+```sql
+alter database postgres set app.notify_url = 'https://<ref>.supabase.co/functions/v1/notify';
+alter database postgres set app.service_role_key = '<service_role key del proyecto>';
+```
+
+Si `alter database` no está permitido en hosted, guarda esos dos valores en Supabase Vault y cambia la migración/función `notify_request_change()` para que lea `url` y `key` desde `vault.decrypted_secrets` en vez de `current_setting('app.notify_url')` / `current_setting('app.service_role_key')`. El resto del trigger no cambia.
+
+## Panel de admin (Supabase Studio)
+
+No hay panel propio: se administra desde Studio (local: http://127.0.0.1:54323; hosted: dashboard del proyecto), tabla por tabla.
+
+- **Aprobar / bloquear proveedores:** tabla `providers`, columna `status` (`pendiente`, `aprobado`, `bloqueado`). Solo los `aprobado` aparecen en las búsquedas.
+- **Al bloquear:** todas las solicitudes del proveedor en estado `pendiente` o `aceptada` pasan automáticamente a `cancelada`.
+- **Cambiar DNI/RUC o tipo:** si un proveedor aprobado cambia `document_number` o `type`, vuelve solo a `pendiente` hasta que lo revises de nuevo.
+- **Categorías y distritos:** edita las tablas de categorías y distritos directamente (agregar, renombrar, quitar).
+- **Comisión:** tabla `settings` (una sola fila), columna `commission_rate` (hoy `0.10` = 10%). Cada solicitud guarda la tasa vigente al momento de crearse, así que cambiarla no afecta trabajos anteriores.
+- **Comisiones por cobrar:** vista `provider_commissions`, una fila por proveedor y mes de trabajos `completada`: `provider_id`, `display_name`, `month`, `jobs`, `total_final_price`, `total_commission`, `jobs_missing_price`. Si `jobs_missing_price` > 0, hay trabajos completados sin monto registrado: la comisión está subestimada, pide el monto al proveedor.
+
+## Despliegue (pasos para el dueño)
+
+1. Crea un proyecto en https://supabase.com (región cercana, por ejemplo São Paulo).
+2. Enlaza y sube la base de datos y funciones:
+   ```bash
+   npx supabase link --project-ref <ref>
+   npx supabase db push
+   npx supabase functions deploy notify
+   npx supabase functions deploy delete-account
+   ```
+3. Google OAuth: en Google Cloud crea credenciales OAuth (Web) y, en Supabase > Authentication > Providers > Google, pega Client ID y Secret. En Authentication > URL Configuration agrega `bigkid://` a Redirect URLs. En Google Cloud, el redirect autorizado es `https://<ref>.supabase.co/auth/v1/callback`.
+4. Configura el webhook (sección anterior, versión hosted).
+5. EAS:
+   ```bash
+   npm i -g eas-cli
+   eas login
+   eas init            # escribe extra.eas.projectId en app.json
+   eas env:create --name EXPO_PUBLIC_SUPABASE_URL --value https://<ref>.supabase.co --environment preview --visibility plaintext
+   eas env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --environment preview --visibility plaintext
+   # repite para --environment production
+   ```
+   Las variables no están en el repo; EAS las inyecta en el build según el perfil.
+6. Build de prueba (APK para instalar en un teléfono): `eas build -p android --profile preview`
+7. Build de producción (AAB para Play Console, prueba interna): `eas build -p android --profile production`
+
+Para push en Android, configura FCM según https://docs.expo.dev/push-notifications/fcm-credentials/ (EAS pide las credenciales en el primer build).
+
+## Pendientes del dueño antes de publicar
+
+- Texto y URL de la política de privacidad: `extra.privacyPolicyUrl` en `app.json` (hoy un placeholder) y `settings.privacy_policy_version` (hoy `v1`; súbela cuando cambie el texto para que los usuarios la acepten otra vez).
+- Contacto para solicitudes de datos personales (Ley 29733), incluido en la política.
+- Cuenta de Google Play Console (pago único de USD 25).
+- Confirmar `android.package` (hoy `pe.bigkid.app`; no se puede cambiar después de publicar).
+- Confirmar la tasa de comisión (hoy 0.10).
+
+## Checklist de pruebas en el teléfono
+
+Con el APK `preview` contra el backend hosted:
+
+- [ ] Cliente entra con Google, busca por categoría y distrito.
+- [ ] Cliente crea una solicitud con fotos.
+- [ ] Proveedor recibe la notificación push, abre la solicitud y la acepta.
+- [ ] Cliente ve el botón de WhatsApp y abre la conversación con el proveedor.
+- [ ] Proveedor completa el trabajo con monto 150; el monto aparece en `provider_commissions` (comisión 15.00).
+- [ ] Cliente deja reseña de 5 estrellas; el promedio del proveedor se actualiza.
+- [ ] Expirar por SQL: `update service_requests set created_at = now() - interval '49 hours' where id = '<id>' and status = 'pendiente'; select expire_pending_requests();` y comprobar que el cliente ve "Elegir otro proveedor".
+- [ ] Con una solicitud expirada, el proveedor pulsa Aceptar y ve "Esta solicitud ya no está disponible".
+- [ ] Registro de proveedor con DNI inválido: se rechaza con mensaje claro.
+- [ ] Login con Google funciona y vuelve a la app (`bigkid://`).
+- [ ] Eliminar cuenta: la sesión se cierra y el usuario ya no puede entrar con los mismos datos.

@@ -7,9 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "bigkid",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -18,11 +15,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "pe.bigkid.app"
-    },
-    "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "package": "pe.bigkid.app",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -34,7 +30,20 @@
           "imageWidth": 76
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#208AEF"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "BigKid necesita acceso a tus fotos para adjuntarlas a tu solicitud"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
