@@ -1,8 +1,8 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Image, ScrollView, Text } from 'react-native';
-import { Button, Field, s } from '@/components/ui';
+import { Image, ScrollView, Text, View } from 'react-native';
+import { BgCircles, Button, Field, colors, s } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -48,7 +48,9 @@ export default function Login() {
   });
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1, backgroundColor: colors.paper }}>
+    <BgCircles />
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { backgroundColor: 'transparent' }]} keyboardShouldPersistTaps="handled">
       <Image source={require('../../assets/images/logo.png')} accessibilityLabel="Bigkid" resizeMode="contain"
         style={{ width: 160, height: 160, alignSelf: 'center', marginBottom: 8 }} />
       <Text style={[s.muted, { textAlign: 'center', marginBottom: 8 }]}>Servicios para tu hogar, con gente de confianza</Text>
@@ -59,5 +61,6 @@ export default function Login() {
       <Button title="Crear cuenta" onPress={() => submit('up')} disabled={busy} secondary />
       <Button title="Continuar con Google" onPress={google} disabled={busy} secondary />
     </ScrollView>
+    </View>
   );
 }

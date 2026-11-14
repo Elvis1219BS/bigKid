@@ -1,105 +1,150 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, ScrollView, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, Text, View } from 'react-native';
+import { Timeline } from '@/components/Timeline';
 import { Button, Field, colors, s } from '@/components/ui';
-import { amountError, parseAmount } from '@/lib/inbox';
-import { errorMessage, getRequestContact, setFinalPrice, statusLabel, transitionRequest, type RequestStatus } from '@/lib/requests';
+import { amountError } from '@/lib/inbox';
+import {
+  advanceRequest, completeRequest, errorMessage, getMyProviderContact, getRequestContact, proposeVisit, providerNext,
+  rejectRequest, sendQuote, statusLabel, type RequestStatus,
+} from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
+import { timelineSteps } from '@/lib/timeline';
 import { whatsappUrl } from '@/lib/whatsapp';
 
-type Req = { id: string; description: string; scheduled_at: string; status: RequestStatus; photo_urls: string[]; final_price: number | null };
-type Contact = { client_name: string; client_phone: string; provider_phone: string; address: string };
+const COLS = 'id, description, scheduled_at, status, photo_urls, offering_name, offering_price, visit_fee, quoted_price, final_price, outcome, visit_scheduled_at, visit_on_way_at, visited_at, confirmed_at, on_way_at, started_at, completed_at';
+type Quote = { price: number; note: string | null; after_visit: boolean; status: string };
+const MAX_QUOTES = 2;
 
-export default function RequestDetail() {
+export default function ProviderRequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [req, setReq] = useState<Req | null>(null);
+  const [req, setReq] = useState<Awaited<ReturnType<typeof fetchReq>>>(null);
   const [photos, setPhotos] = useState<string[]>([]);
-  const [contact, setContact] = useState<Contact | null>(null);
-  const [amount, setAmount] = useState('');
-  const [amountErr, setAmountErr] = useState('');
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [contact, setContact] = useState<{ phone: string | null; address: string | null }>({ phone: null, address: null });
+  const [myFee, setMyFee] = useState<number | null>(null);
+  const [modal, setModal] = useState<'quote' | 'visit' | null>(null);
+  const [price, setPrice] = useState('');
+  const [note, setNote] = useState('');
+  const [fee, setFee] = useState('');
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+
+  async function fetchReq() {
+    const r = await supabase.from('service_requests').select(COLS).eq('id', id).maybeSingle();
+    if (r.error) throw r.error;
+    return r.data;
+  }
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('service_requests')
-      .select('id, description, scheduled_at, status, photo_urls, final_price').eq('id', id).maybeSingle();
-    if (error) return Alert.alert('Error', errorMessage(error));
-    setReq(data);
-    if (!data) return;
-    if (data.photo_urls.length) {
-      const r = await supabase.storage.from('request-photos').createSignedUrls(data.photo_urls, 3600);
-      setPhotos((r.data ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : [])));
-    }
-    if (data.status === 'aceptada' || data.status === 'completada') {
-      try { setContact((await getRequestContact(id))?.[0] ?? null); } catch (e: any) { setContact(null); Alert.alert('Error', errorMessage(e)); }
-    } else setContact(null);
+    try {
+      const data = await fetchReq();
+      setReq(data);
+      if (!data) return;
+      if (data.photo_urls.length) {
+        const r = await supabase.storage.from('request-photos').createSignedUrls(data.photo_urls, 3600);
+        setPhotos((r.data ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : [])));
+      }
+      const q = await supabase.from('quotes').select('price, note, after_visit, status').eq('request_id', id).order('created_at');
+      if (q.error) throw q.error;
+      setQuotes(q.data ?? []);
+      const mine = (await getMyProviderContact())?.[0];
+      setMyFee(mine?.visit_fee ?? null);
+      const c = (await getRequestContact(id))?.[0];
+      setContact({ phone: c?.client_phone ?? null, address: c?.address ?? null });
+    } catch (e: any) { Alert.alert('Error', errorMessage(e)); }
   }, [id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  // Runs an action; on any error shows the message, then always refetches (request may have changed).
+  // Runs an action once at a time; on any error shows the message, then always refetches.
   const run = async (fn: () => Promise<unknown>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
-    try {
-      await fn();
-    } catch (e: any) {
-      Alert.alert('Error', errorMessage(e));
-    } finally {
-      await load();
-      setBusy(false);
-    }
-  };
-
-  const withAmount = (fn: (n: number) => Promise<unknown>) => {
-    const n = parseAmount(amount);
-    const bad = amountError(amount);
-    setAmountErr(bad ?? '');
-    if (n === null) return;
-    run(() => fn(n));
+    try { await fn(); setModal(null); } catch (e: any) { Alert.alert('Error', errorMessage(e)); } finally { await load(); inFlight.current = false; setBusy(false); }
   };
 
   if (!req) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
-  const st = req.status;
-  const amountField = <Field label="Monto cobrado (S/)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={amountErr} />;
+  const st: RequestStatus = req.status;
+  const last = quotes[quotes.length - 1];
+  const canQuote = !last || (last.status === 'rechazada' && quotes.length < MAX_QUOTES);
+  const next = providerNext(st);
+  const working = !!next || st === 'completada';
+  const openQuote = () => { setPrice(String(last ? '' : req.offering_price ?? '')); setNote(''); setModal('quote'); };
+  const openVisit = () => { setFee(myFee != null ? String(myFee) : ''); setModal('visit'); };
+  const feeErr = fee && (amountError(fee) ?? (Number(fee.replace(',', '.')) > 1000 ? 'El máximo es S/ 1000' : null));
+  const priceErr = price ? amountError(price) : null;
+  const confirmReject = () => Alert.alert('Rechazar solicitud', '¿Seguro que quieres rechazarla?', [
+    { text: 'Volver', style: 'cancel' }, { text: 'Rechazar', style: 'destructive', onPress: () => run(() => rejectRequest(req.id)) },
+  ]);
+  const press = () => {
+    if (!next) return;
+    if (next.action === 'quote') return openQuote();
+    if (next.action === 'advance') return run(() => advanceRequest(req.id, next.to!));
+    Alert.alert('Terminar trabajo', `Monto final S/ ${req.quoted_price}`, [
+      { text: 'Volver', style: 'cancel' }, { text: 'Confirmar', onPress: () => run(() => completeRequest(req.id)) },
+    ]);
+  };
 
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <Text style={s.title}>{statusLabel(st)}</Text>
+      {!!req.offering_name && <Text style={s.label}>{req.offering_name}{req.offering_price != null ? ` · S/ ${req.offering_price}` : ''}</Text>}
       <Text>{req.description}</Text>
       <Text style={s.muted}>{new Date(req.scheduled_at).toLocaleString('es-PE')}</Text>
+      {!!contact.address && <Text>{contact.address}</Text>}
       {photos.map((u) => <Image key={u} source={{ uri: u }} style={{ width: '100%', height: 200, borderRadius: 8 }} />)}
+      {req.final_price != null && <Text style={s.label}>Total: S/ {req.final_price}</Text>}
+
+      {(st === 'visita_propuesta' || st === 'cotizada') && (
+        <View style={[s.card, { gap: 4 }]}>
+          <Text style={s.label}>Esperando respuesta del cliente</Text>
+          {st === 'visita_propuesta' && <Text>Visita técnica propuesta: S/ {req.visit_fee}</Text>}
+          {st === 'cotizada' && last && <><Text>Cotización: S/ {last.price}</Text>{!!last.note && <Text style={s.muted}>{last.note}</Text>}</>}
+        </View>
+      )}
+
+      {last?.status === 'rechazada' && ['pendiente', 'visita_realizada'].includes(st) && (
+        <Text style={s.muted}>El cliente rechazó tu cotización de S/ {last.price}.{canQuote ? ' Puedes enviar una más.' : ''}</Text>
+      )}
 
       {st === 'pendiente' && (
         <View style={{ gap: 8 }}>
-          <Button title="Aceptar" disabled={busy} onPress={() => run(() => transitionRequest(req.id, 'aceptada'))} />
-          <Button title="Rechazar" secondary disabled={busy} onPress={() => run(() => transitionRequest(req.id, 'rechazada'))} />
+          {canQuote && <Button title="Cotizar" disabled={busy} onPress={openQuote} />}
+          <Button title="Proponer visita" secondary disabled={busy} onPress={openVisit} />
+          <Button title="Rechazar" secondary disabled={busy} onPress={confirmReject} />
         </View>
       )}
 
-      {contact && (
-        <View style={{ gap: 4 }}>
-          <Text style={s.label}>Contacto</Text>
-          <Text>{contact.client_name}</Text>
-          <Text>{contact.client_phone}</Text>
-          <Text>{contact.address}</Text>
-          <Button title="Abrir WhatsApp" secondary
-            onPress={() => Linking.openURL(whatsappUrl(contact.client_phone, 'Hola, te escribo por tu solicitud en la app.')).catch(() => Alert.alert('Error', 'No se pudo abrir WhatsApp'))} />
-        </View>
+      {working && <Timeline steps={timelineSteps(req)} />}
+      {next && (next.action !== 'quote' || canQuote) && <Button title={next.label} disabled={busy} onPress={press} />}
+      {st === 'visita_realizada' && !canQuote && <Text style={s.muted}>Ya enviaste el máximo de cotizaciones.</Text>}
+
+      {!!contact.phone && (
+        <Button title="WhatsApp del cliente" secondary
+          onPress={() => Linking.openURL(whatsappUrl(contact.phone!, `Hola, te escribo de Bigkid por la solicitud #${req.id.slice(0, 8)}`)).catch(() => Alert.alert('Error', 'No se pudo abrir WhatsApp'))} />
       )}
 
-      {st === 'aceptada' && (
-        <View style={{ gap: 8 }}>
-          {amountField}
-          <Button title="Marcar completado" disabled={busy} onPress={() => withAmount((n) => transitionRequest(req.id, 'completada', n))} />
+      <Modal visible={modal !== null} transparent animationType="slide" onRequestClose={() => setModal(null)}>
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}>
+          <View style={{ backgroundColor: colors.paper, padding: 20, gap: 12, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
+            {modal === 'quote' ? (<>
+              <Text style={s.title}>Cotizar</Text>
+              <Field label="Precio (S/)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={priceErr ?? undefined} />
+              <Field label="Nota (opcional)" value={note} onChangeText={(t) => setNote(t.slice(0, 200))} multiline autoCapitalize="sentences" />
+              <Button title="Enviar cotización" disabled={busy || !price || !!priceErr}
+                onPress={() => run(() => sendQuote(req.id, Number(price.trim().replace(',', '.')), note.trim()))} />
+            </>) : (<>
+              <Text style={s.title}>Proponer visita</Text>
+              <Field label="Costo de la visita (S/)" value={fee} onChangeText={setFee} keyboardType="decimal-pad" error={feeErr || undefined} />
+              <Button title="Proponer visita" disabled={busy || !!feeErr}
+                onPress={() => run(() => proposeVisit(req.id, fee ? Number(fee.trim().replace(',', '.')) : undefined))} />
+            </>)}
+            <Button title="Cancelar" secondary onPress={() => setModal(null)} />
+          </View>
         </View>
-      )}
-
-      {st === 'completada' && req.final_price == null && (
-        <View style={{ gap: 8 }}>
-          {amountField}
-          <Button title="Registrar monto" disabled={busy} onPress={() => withAmount((n) => setFinalPrice(req.id, n))} />
-        </View>
-      )}
-      {st === 'completada' && req.final_price != null && <Text>Monto: S/ {req.final_price}</Text>}
+      </Modal>
     </ScrollView>
   );
 }

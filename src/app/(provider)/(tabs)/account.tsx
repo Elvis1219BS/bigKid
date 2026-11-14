@@ -1,44 +1,48 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { Button, Field, chip, chipText, colors, s } from '@/components/ui';
-import { amountError, parseAmount } from '@/lib/inbox';
-import { errorMessage } from '@/lib/requests';
+import { confirmDeleteAccount } from '@/lib/account';
+import { parseAmount } from '@/lib/inbox';
+import { errorMessage, getMyProviderContact } from '@/lib/requests';
 import { useAuth } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { normalizePeruPhone } from '@/lib/validators';
 
 type Named = { id: number; name: string };
+const MAX_FEE = 1000;
 
-export default function Profile() {
+export default function ProviderAccount() {
   const uid = useAuth().session!.user.id;
   const [ready, setReady] = useState(false);
   const [bio, setBio] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [fee, setFee] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [newPhoto, setNewPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [cats, setCats] = useState<Named[]>([]);
   const [dists, setDists] = useState<Named[]>([]);
-  const [prices, setPrices] = useState<Record<number, string>>({}); // present key = category enabled
   const [selDists, setSelDists] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [p, c, d, ps, pd] = await Promise.all([
-      supabase.from('providers').select('bio, photo_url').eq('profile_id', uid).maybeSingle(),
-      supabase.from('categories').select('id, name').order('name'),
-      supabase.from('districts').select('id, name').order('name'),
-      supabase.from('provider_services').select('category_id, price_from').eq('provider_id', uid),
-      supabase.from('provider_districts').select('district_id').eq('provider_id', uid),
-    ]);
-    const e = p.error ?? c.error ?? d.error ?? ps.error ?? pd.error;
-    if (e) return Alert.alert('Error', errorMessage(e));
-    setBio(p.data?.bio ?? '');
-    setPhotoUrl(p.data?.photo_url ?? null);
-    setCats(c.data ?? []);
-    setDists(d.data ?? []);
-    setPrices(Object.fromEntries((ps.data ?? []).map((x) => [x.category_id, String(x.price_from)])));
-    setSelDists(new Set((pd.data ?? []).map((x) => x.district_id)));
-    setReady(true);
+    try {
+      const [p, d, pd, contact] = await Promise.all([
+        supabase.from('providers').select('bio, photo_url, visit_fee').eq('profile_id', uid).maybeSingle(),
+        supabase.from('districts').select('id, name').order('name'),
+        supabase.from('provider_districts').select('district_id').eq('provider_id', uid),
+        getMyProviderContact(), // whatsapp is not selectable directly
+      ]);
+      const e = p.error ?? d.error ?? pd.error;
+      if (e) throw e;
+      setBio(p.data?.bio ?? '');
+      setPhotoUrl(p.data?.photo_url ?? null);
+      setFee(p.data?.visit_fee != null ? String(p.data.visit_fee) : '');
+      setWhatsapp(contact?.[0]?.whatsapp ?? '');
+      setDists(d.data ?? []);
+      setSelDists(new Set((pd.data ?? []).map((x) => x.district_id)));
+      setReady(true);
+    } catch (e: any) { Alert.alert('Error', errorMessage(e)); }
   }, [uid]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -49,10 +53,10 @@ export default function Profile() {
   };
 
   const save = async () => {
-    const enabled = Object.keys(prices).map(Number);
-    const parsed = enabled.map((id) => [id, parseAmount(prices[id])] as const);
-    const bad = enabled.map((id) => amountError(prices[id])).find(Boolean);
-    if (bad) return Alert.alert('Precio inválido', bad);
+    const wa = whatsapp.trim() ? normalizePeruPhone(whatsapp) : null;
+    if (whatsapp.trim() && !wa) return Alert.alert('WhatsApp inválido', 'Usa un celular peruano de 9 dígitos');
+    const visit_fee = fee.trim() ? parseAmount(fee) : null;
+    if (fee.trim() && (visit_fee === null || visit_fee > MAX_FEE)) return Alert.alert('Costo de visita inválido', `Ingresa un monto entre 0 y S/ ${MAX_FEE}`);
     setBusy(true);
     try {
       let photo_url = photoUrl;
@@ -63,18 +67,8 @@ export default function Profile() {
         if (error) throw error;
         photo_url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       }
-      const up = await supabase.from('providers').update({ bio: bio.trim() || null, photo_url }).eq('profile_id', uid);
+      const up = await supabase.from('providers').update({ bio: bio.trim() || null, photo_url, whatsapp: wa, visit_fee }).eq('profile_id', uid);
       if (up.error) throw up.error;
-
-      // Sync join tables: upsert selected, delete the rest.
-      const rows = parsed.map(([category_id, price_from]) => ({ provider_id: uid, category_id, price_from: price_from! }));
-      if (rows.length) {
-        const r = await supabase.from('provider_services').upsert(rows);
-        if (r.error) throw r.error;
-      }
-      const dc = supabase.from('provider_services').delete().eq('provider_id', uid);
-      const d1 = await (enabled.length ? dc.not('category_id', 'in', `(${enabled.join(',')})`) : dc);
-      if (d1.error) throw d1.error;
 
       const ids = [...selDists];
       if (ids.length) {
@@ -87,6 +81,7 @@ export default function Profile() {
 
       setPhotoUrl(photo_url);
       setNewPhoto(null);
+      if (wa) setWhatsapp(wa);
       Alert.alert('Listo', 'Perfil guardado');
     } catch (e: any) {
       Alert.alert('Error', errorMessage(e));
@@ -98,22 +93,12 @@ export default function Profile() {
   if (!ready) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   const shown = newPhoto?.uri ?? photoUrl;
   return (
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       {shown && <Image source={{ uri: shown }} style={{ width: 96, height: 96, borderRadius: 48 }} />}
       <Button title="Cambiar foto" onPress={pick} secondary />
       <Field label="Descripción" value={bio} onChangeText={setBio} multiline autoCapitalize="sentences" />
-      <Text style={s.label}>Servicios y precio desde (S/)</Text>
-      {cats.map((c) => (
-        <View key={c.id} style={s.row}>
-          <Switch trackColor={{ true: colors.ink, false: colors.border }} thumbColor={colors.card} value={c.id in prices}
-            onValueChange={(on) => setPrices((p) => { const n = { ...p }; if (on) n[c.id] = ''; else delete n[c.id]; return n; })} />
-          <Text style={{ flex: 1 }}>{c.name}</Text>
-          {c.id in prices && (
-            <Field label="" accessibilityLabel={`Precio ${c.name}`} value={prices[c.id]} keyboardType="decimal-pad" placeholder="0"
-              onChangeText={(t) => setPrices((p) => ({ ...p, [c.id]: t }))} />
-          )}
-        </View>
-      ))}
+      <Field label="WhatsApp comercial (opcional)" value={whatsapp} onChangeText={setWhatsapp} keyboardType="phone-pad" placeholder="9XXXXXXXX" />
+      <Field label="Costo de visita técnica (S/, opcional)" value={fee} onChangeText={setFee} keyboardType="decimal-pad" placeholder="0" />
       <Text style={s.label}>Distritos</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {dists.map((d) => {
@@ -128,6 +113,9 @@ export default function Profile() {
         })}
       </View>
       <Button title={busy ? 'Guardando…' : 'Guardar'} onPress={save} disabled={busy} />
+      <Link href="/settings" style={[s.card, s.label]}>Ajustes</Link>
+      <Button title="Cerrar sesión" onPress={() => supabase.auth.signOut()} secondary />
+      <Button title="Eliminar mi cuenta" onPress={confirmDeleteAccount} />
     </ScrollView>
   );
 }

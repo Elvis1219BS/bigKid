@@ -33,10 +33,22 @@ declare v_id uuid := tests.create_user('proveedor');
 begin
   insert into public.providers (profile_id, type, display_name, document_number, status)
   values (v_id, 'independiente', 'Proveedor Test', '12345678', 'aprobado');
-  insert into public.provider_services (provider_id, category_id, price_from) values (v_id, p_category, 50);
+  insert into public.provider_offerings (provider_id, category_id, name, price) values (v_id, p_category, 'Servicio Test', 50);
   insert into public.provider_districts (provider_id, district_id) values (v_id, p_district);
   return v_id;
 end $$;
+
+create or replace function tests.create_offering(p_provider uuid, p_category int, p_price numeric default 80)
+returns bigint language sql as $$
+  insert into public.provider_offerings (provider_id, category_id, name, price)
+  values (p_provider, p_category, 'Servicio Test', p_price) returning id
+$$;
+
+create or replace function tests.create_address(p_client uuid, p_district int)
+returns bigint language sql as $$
+  insert into public.client_addresses (client_id, label, address, district_id, is_default)
+  values (p_client, 'Casa', 'Av. Test 123', p_district, true) returning id
+$$;
 
 select plan(1);
 select pass('helpers loaded');
