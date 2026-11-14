@@ -1,5 +1,5 @@
 begin;
-select plan(35);
+select plan(37);
 
 select tests.create_user('cliente', '+51944444441') as c1 \gset
 select tests.create_user('cliente', '+51944444442') as c2 \gset
@@ -92,6 +92,8 @@ select is((select status::text from service_requests where description = 'e1'), 
 select is((select status::text from service_requests where description = 'e2'), 'pendiente', 'pendiente 47h untouched');
 select is((select status::text from service_requests where description = 'e3'), 'expirada', 'visita_propuesta 49h expired');
 select is((select status::text || outcome::text from service_requests where description = 'e4'), 'completadasolo_visita', 'post-visit cotizada closes visit-only');
+select is((select q.status::text from quotes q join service_requests r on r.id = q.request_id where r.description = 'e4'), 'expirada', 'post-visit quote ends expirada');
+select is((select (final_price = visit_fee and commission_rate is not null) from service_requests where description = 'e4'), true, 'visit-only price and commission stamped');
 select is((select status::text from service_requests where description = 'e5'), 'expirada', 'cotizada 49h expired');
 select is((select q.status::text from quotes q join service_requests r on r.id = q.request_id where r.description = 'e5'), 'expirada', 'vigente quote expired');
 select is((select status::text from service_requests where description = 'e6'), 'confirmada', 'confirmada untouched');

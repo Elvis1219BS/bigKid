@@ -14,7 +14,7 @@ language sql stable security definer set search_path = public as $$
   where p.status = 'aprobado'
     and exists (select 1 from provider_offerings o
                 where o.provider_id = p.profile_id and o.category_id = p_category_id and o.active)
-  order by 6 desc nulls last, 7 desc
+  order by 6 desc nulls last, 7 desc, 1
 $$;
 
 -- The caller's own contact data (whatsapp is not column-selectable to avoid pre-acceptance leaks).
@@ -63,17 +63,19 @@ create function expire_pending_requests() returns int
 language plpgsql security definer set search_path = public as $$
 declare n int := 0; r record; c int;
 begin
-  -- Post-visit cotizada: close with visit fee only.
-  for r in select id from service_requests
-           where status = 'cotizada' and visited_at is not null and status_changed_at + interval '48 hours' < now() loop
-    perform close_visit_only(r.id);
+  -- Rows are locked (status rechecked after lock wait) so a concurrent respond_quote can't be overridden.
+  for r in select id, visited_at from service_requests
+           where status = 'cotizada' and status_changed_at + interval '48 hours' < now() for update loop
+    update quotes set status = 'expirada' where request_id = r.id and status = 'vigente';
+    if r.visited_at is not null then
+      perform close_visit_only(r.id);  -- post-visit: visit fee only
+    else
+      update service_requests set status = 'expirada', status_changed_at = now(), updated_at = now() where id = r.id;
+    end if;
     n := n + 1;
   end loop;
-  update quotes set status = 'expirada'
-  where status = 'vigente' and request_id in (
-    select id from service_requests where status = 'cotizada' and status_changed_at + interval '48 hours' < now());
   update service_requests set status = 'expirada', status_changed_at = now(), updated_at = now()
-  where status in ('pendiente','cotizada','visita_propuesta') and status_changed_at + interval '48 hours' < now();
+  where status in ('pendiente','visita_propuesta') and status_changed_at + interval '48 hours' < now();
   get diagnostics c = row_count;
   return n + c;
 end $$;
