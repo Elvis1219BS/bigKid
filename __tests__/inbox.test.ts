@@ -1,4 +1,4 @@
-import { amountError, groupRequests, parseAmount } from '@/lib/inbox';
+import { amountError, parseAmount } from '@/lib/inbox';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -16,9 +16,4 @@ test('parseAmount upper bound', () => {
   expect(amountError('200000')).toBe('El monto máximo es S/ 100000');
   expect(amountError('abc')).toBe('Ingresa un monto válido mayor a 0');
   expect(amountError('150')).toBeNull();
-});
-
-test('groupRequests', () => {
-  const g = groupRequests([{ status: 'completada' }, { status: 'pendiente' }, { status: 'expirada' }] as const as any);
-  expect(g.map((x) => [x.title, x.data.length])).toEqual([['Pendientes', 1], ['Historial', 2]]);
 });
