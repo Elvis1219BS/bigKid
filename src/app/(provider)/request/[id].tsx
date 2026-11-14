@@ -62,7 +62,7 @@ export default function RequestDetail() {
   const amountField = <Field label="Monto cobrado (S/)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={amountErr} />;
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <Text style={s.title}>{statusLabel(st)}</Text>
       <Text>{req.description}</Text>
       <Text style={s.muted}>{new Date(req.scheduled_at).toLocaleString('es-PE')}</Text>

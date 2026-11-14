@@ -65,7 +65,7 @@ export default function ProviderOnboarding() {
   };
 
   return (
-    <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
       <Text style={s.title}>Registro de proveedor</Text>
       <Button title="Independiente" onPress={() => setType('independiente')} secondary={emp} />
       <Button title="Empresa" onPress={() => setType('empresa')} secondary={!emp} />

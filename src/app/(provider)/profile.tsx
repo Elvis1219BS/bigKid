@@ -98,7 +98,7 @@ export default function Profile() {
   if (!ready) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   const shown = newPhoto?.uri ?? photoUrl;
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       {shown && <Image source={{ uri: shown }} style={{ width: 96, height: 96, borderRadius: 48 }} />}
       <Button title="Cambiar foto" onPress={pick} secondary />
       <Field label="Descripción" value={bio} onChangeText={setBio} multiline autoCapitalize="sentences" />

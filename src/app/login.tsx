@@ -48,7 +48,7 @@ export default function Login() {
   });
 
   return (
-    <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
       <Image source={require('../../assets/images/logo.png')} accessibilityLabel="Bigkid" resizeMode="contain"
         style={{ width: 160, height: 160, alignSelf: 'center', marginBottom: 8 }} />
       <Text style={[s.muted, { textAlign: 'center', marginBottom: 8 }]}>Servicios para tu hogar, con gente de confianza</Text>

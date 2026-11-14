@@ -34,7 +34,7 @@ export default function ClientOnboarding() {
   };
 
   return (
-    <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
       <Text style={s.title}>Tus datos</Text>
       <Field label="Nombre completo" value={name} onChangeText={setName} autoCapitalize="words" error={errs.name} />
       <Field label="Celular" value={phone} onChangeText={setPhone} keyboardType="phone-pad" error={errs.phone} />

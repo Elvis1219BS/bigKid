@@ -62,6 +62,10 @@
       }
     },
     "owner": "elvisbs19",
-    "backgroundColor": "#F5F4EF"
+    "backgroundColor": "#F5F4EF",
+    "ios": {
+      "bundleIdentifier": "pe.bigkid.app",
+      "supportsTablet": false
+    }
   }
 }

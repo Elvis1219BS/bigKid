@@ -53,7 +53,7 @@ export default function ClientRequestDetail() {
   const other = () => router.push({ pathname: '/(client)/providers', params: { category: String(req.category_id), district: String(req.district_id) } });
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <Text style={s.title}>{statusLabel(st)}</Text>
       <Text>{req.description}</Text>
       <Text style={s.muted}>{new Date(req.scheduled_at).toLocaleString('es-PE')}</Text>

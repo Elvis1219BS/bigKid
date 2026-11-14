@@ -66,7 +66,7 @@ export default function NewRequest() {
   };
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <Field label="¿Qué necesitas?" value={description} onChangeText={setDescription} multiline autoCapitalize="sentences" error={errs.description} />
       <Field label="Dirección" value={address} onChangeText={setAddress} autoCapitalize="sentences" error={errs.address} />
       <Text style={s.label}>Día</Text>
