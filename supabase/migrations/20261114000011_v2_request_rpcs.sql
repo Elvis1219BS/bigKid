@@ -1,6 +1,4 @@
 -- v2 request state machine. All writes to service_requests/quotes go through these RPCs.
-drop function if exists transition_request(uuid,request_status,numeric);
-drop function if exists set_final_price(uuid,numeric);
 
 -- Internal: lock a request and require the caller to be its client ('c') or provider ('p'). No grants.
 create function lock_request(p_id uuid, p_as text) returns service_requests
@@ -46,7 +44,7 @@ begin
   if coalesce(btrim(p_description), '') = '' then raise exception 'datos_incompletos'; end if;
   -- Photos must live in the caller's own storage folder (storage read policy trusts photo_urls).
   if cardinality(coalesce(p_photo_urls, '{}')) > 3
-     or exists (select 1 from unnest(coalesce(p_photo_urls, '{}')) u where split_part(u, '/', 1) <> auth.uid()::text) then
+     or exists (select 1 from unnest(coalesce(p_photo_urls, '{}')) u where u is null or split_part(u, '/', 1) <> auth.uid()::text) then
     raise exception 'datos_incompletos';
   end if;
   insert into service_requests (client_id, provider_id, category_id, district_id, description, address, scheduled_at,
@@ -162,7 +160,8 @@ declare r service_requests;
 begin
   if auth.uid() is null then raise exception 'acceso_denegado'; end if;
   r := lock_request(p_request_id, 'c');
-  if r.status = 'visita_realizada' or (r.status = 'cotizada' and r.visited_at is not null) then
+  -- After a visit, cancelling (any stage) equals closing with visit fee only (spec 5.1).
+  if r.status = 'visita_realizada' or (r.visited_at is not null and r.status in ('cotizada','confirmada','en_camino')) then
     perform close_visit_only(r.id);
   elsif r.status in ('pendiente','cotizada','visita_propuesta','visita_agendada','visita_en_camino','confirmada','en_camino') then
     update quotes set status = 'rechazada' where request_id = r.id and status = 'vigente';

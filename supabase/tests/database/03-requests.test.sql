@@ -1,5 +1,5 @@
 begin;
-select plan(57);
+select plan(61);
 
 select tests.create_user('cliente', '+51933333331') as c1 \gset
 select tests.create_user('cliente', '+51933333332') as c2 \gset
@@ -276,6 +276,66 @@ select lives_ok(format($$select reject_request(%L)$$, :'r10'), 'reject');
 select throws_ok(format($$select reject_request(%L)$$, :'r10'), 'transicion_invalida', 'reject twice');
 reset role;
 
+
+reset role;
+update provider_offerings set active = true where id = :o1;
+select tests.authenticate_as(:'c1');
+select create_request(:o1, 'V11', :a1, now() + interval '1 day', '{}') as r11 \gset
+reset role;
+select tests.authenticate_as(:'pa');
+select propose_visit(:'r11', 30);
+reset role;
+select tests.authenticate_as(:'c1');
+select respond_visit(:'r11', true);
+reset role;
+select tests.authenticate_as(:'pa');
+select advance_request(:'r11', 'visita_en_camino');
+select advance_request(:'r11', 'visita_realizada');
+select send_quote(:'r11', 250, null);
+reset role;
+select tests.authenticate_as(:'c1');
+select respond_quote(:'r11', true);
+select cancel_request(:'r11');
+select is((select status::text || outcome::text || final_price::text from service_requests where id = :'r11'), 'completadasolo_visita30.00', 'post-visit cancel from confirmada closes solo_visita');
+
+reset role;
+select tests.authenticate_as(:'c1');
+select create_request(:o1, 'V12', :a1, now() + interval '1 day', '{}') as r12 \gset
+reset role;
+select tests.authenticate_as(:'pa');
+select propose_visit(:'r12', 30);
+reset role;
+select tests.authenticate_as(:'c1');
+select respond_visit(:'r12', true);
+reset role;
+select tests.authenticate_as(:'pa');
+select advance_request(:'r12', 'visita_en_camino');
+select advance_request(:'r12', 'visita_realizada');
+select send_quote(:'r12', 250, null);
+reset role;
+select tests.authenticate_as(:'c1');
+select respond_quote(:'r12', true);
+reset role;
+select tests.authenticate_as(:'pa');
+select advance_request(:'r12', 'en_camino');
+reset role;
+select tests.authenticate_as(:'c1');
+select cancel_request(:'r12');
+select is((select status::text || outcome::text || final_price::text from service_requests where id = :'r12'), 'completadasolo_visita30.00', 'post-visit cancel from en_camino closes solo_visita');
+
+reset role;
+select tests.authenticate_as(:'c1');
+select create_request(:o1, 'D13', :a1, now() + interval '1 day', '{}') as r13 \gset
+reset role;
+select tests.authenticate_as(:'pa');
+select send_quote(:'r13', 90, null);
+reset role;
+select tests.authenticate_as(:'c1');
+select respond_quote(:'r13', true);
+select cancel_request(:'r13');
+select is((select status::text from service_requests where id = :'r13'), 'cancelada', 'direct-flow confirmada cancel stays free');
+select throws_ok(format($$select create_request(%s,'x',%s,now()+interval '1 day',array[null,'a/1'])$$, :o1, :a1), 'datos_incompletos', 'NULL photo element rejected');
+reset role;
 select ok(not has_function_privilege('authenticated','close_visit_only(uuid)','execute') and not has_function_privilege('authenticated','lock_request(uuid,text)','execute') and not has_function_privilege('anon','send_quote(uuid,numeric,text)','execute'), 'helpers and anon not granted');
 select * from finish();
 rollback;
