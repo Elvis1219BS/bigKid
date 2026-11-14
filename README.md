@@ -58,7 +58,7 @@ No hay panel propio: se administra desde Studio (local: http://127.0.0.1:54323; 
 - **Al bloquear:** todas las solicitudes del proveedor en estado `pendiente` o `aceptada` pasan automáticamente a `cancelada`.
 - **Cambiar DNI/RUC o tipo:** si un proveedor aprobado cambia `document_number` o `type`, vuelve solo a `pendiente` hasta que lo revises de nuevo.
 - **Categorías y distritos:** edita las tablas de categorías y distritos directamente (agregar, renombrar, quitar).
-- **Comisión:** tabla `settings` (una sola fila), columna `commission_rate` (hoy `0.10` = 10%). Cada solicitud guarda la tasa vigente al momento de crearse, así que cambiarla no afecta trabajos anteriores.
+- **Comisión:** tabla `settings` (una sola fila), columna `commission_rate` (hoy `0.10` = 10%). Cada solicitud guarda la tasa vigente al momento de completarse, así que cambiarla no afecta trabajos ya completados (sí a los pendientes o aceptados).
 - **Comisiones por cobrar:** vista `provider_commissions`, una fila por proveedor y mes de trabajos `completada`: `provider_id`, `display_name`, `month`, `jobs`, `total_final_price`, `total_commission`, `jobs_missing_price`. Si `jobs_missing_price` > 0, hay trabajos completados sin monto registrado: la comisión está subestimada, pide el monto al proveedor.
 
 ## Despliegue (pasos para el dueño)
@@ -71,7 +71,7 @@ No hay panel propio: se administra desde Studio (local: http://127.0.0.1:54323; 
    npx supabase functions deploy notify
    npx supabase functions deploy delete-account
    ```
-3. Google OAuth: en Google Cloud crea credenciales OAuth (Web) y, en Supabase > Authentication > Providers > Google, pega Client ID y Secret. En Authentication > URL Configuration agrega `bigkid://` a Redirect URLs. En Google Cloud, el redirect autorizado es `https://<ref>.supabase.co/auth/v1/callback`.
+3. Google OAuth: en Google Cloud crea credenciales OAuth (Web) y, en Supabase > Authentication > Providers > Google, pega Client ID y Secret. En Authentication > URL Configuration agrega `bigkid://**` a Redirect URLs. En Google Cloud, el redirect autorizado es `https://<ref>.supabase.co/auth/v1/callback`.
 4. Configura el webhook (sección anterior, versión hosted).
 5. EAS:
    ```bash
@@ -90,7 +90,7 @@ Para push en Android, configura FCM según https://docs.expo.dev/push-notificati
 
 ## Pendientes del dueño antes de publicar
 
-- Texto y URL de la política de privacidad: `extra.privacyPolicyUrl` en `app.json` (hoy un placeholder) y `settings.privacy_policy_version` (hoy `v1`; súbela cuando cambie el texto para que los usuarios la acepten otra vez).
+- Texto y URL de la política de privacidad: `extra.privacyPolicyUrl` en `app.json` (hoy un placeholder) y `settings.privacy_policy_version` (hoy `v1`; es la versión que se registra al aceptar en el registro. Subirla NO obliga a los usuarios existentes a aceptar de nuevo: el re-consentimiento no está implementado).
 - Contacto para solicitudes de datos personales (Ley 29733), incluido en la política.
 - Cuenta de Google Play Console (pago único de USD 25).
 - Confirmar `android.package` (hoy `pe.bigkid.app`; no se puede cambiar después de publicar).
@@ -110,4 +110,4 @@ Con el APK `preview` contra el backend hosted:
 - [ ] Con una solicitud expirada, el proveedor pulsa Aceptar y ve "Esta solicitud ya no está disponible".
 - [ ] Registro de proveedor con DNI inválido: se rechaza con mensaje claro.
 - [ ] Login con Google funciona y vuelve a la app (`bigkid://`).
-- [ ] Eliminar cuenta: la sesión se cierra y el usuario ya no puede entrar con los mismos datos.
+- [ ] Eliminar cuenta: la sesión se cierra y los datos personales se anonimizan. El mismo correo SÍ puede registrarse de nuevo como una cuenta nueva.

@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { Button, chip, Field, s } from '@/components/ui';
 import { createRequest, errorMessage } from '@/lib/requests';
@@ -21,6 +21,7 @@ export default function NewRequest() {
   const [hour, setHour] = useState<number | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const [errs, setErrs] = useState<{ description?: string; address?: string; when?: string }>({});
 
   const pick = async () => {
@@ -39,6 +40,8 @@ export default function NewRequest() {
     };
     setErrs(e);
     if (e.description || e.address || !when) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     try {
       const paths: string[] = [];
@@ -57,6 +60,7 @@ export default function NewRequest() {
       router.replace('/(client)/requests');
     } catch (x: any) {
       Alert.alert('Error', errorMessage(x));
+      inFlight.current = false;
       setBusy(false);
     }
   };

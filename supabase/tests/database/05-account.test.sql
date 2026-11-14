@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(14);
 
 select tests.create_user('cliente', '+51944444451') as c1 \gset
 select tests.create_approved_provider(1, 1) as pa \gset
@@ -16,6 +16,7 @@ reset role;
 select tests.create_approved_provider(1, 1) as pb \gset
 insert into service_requests(client_id, provider_id, category_id, district_id, description, address, scheduled_at)
 values (:'c1', :'pb', 1, 1, 'mine', 'Calle 5', now() + interval '1 day');
+update service_requests set photo_urls = array[:'c1' || '/a.jpg'] where client_id = :'c1';
 
 select is((select count(*) from search_providers(1,1) where provider_id = :'pa'), 1::bigint, 'provider searchable before');
 
@@ -35,6 +36,7 @@ select is((select document_number from providers where profile_id = :'pa'), null
 select is((select full_name from profiles where id = :'pa'), 'Usuario eliminado', 'profile anonymized');
 select is((select count(*) from provider_services where provider_id = :'pa'), 0::bigint, 'services deleted');
 select is((select count(*) from service_requests where client_id = :'c1' and (address is not null or status in ('pendiente','aceptada'))), 0::bigint, 'client side: addresses nulled, open cancelled');
+select is((select count(*) from service_requests where client_id = :'c1' and cardinality(photo_urls) > 0), 0::bigint, 'client photo_urls purged');
 
 select * from finish();
 rollback;

@@ -29,7 +29,10 @@ export default function ProviderDetail() {
         providerReviews(id).catch(() => []),
       ]);
       const e = p.error ?? sv.error ?? pd.error ?? ds.error ?? r.error;
-      if (e || !p.data) return Alert.alert('Error', e ? errorMessage(e) : 'Proveedor no disponible');
+      if (e || !p.data) {
+        Alert.alert('Error', e ? errorMessage(e) : 'Proveedor no disponible');
+        return router.back();
+      }
       const ids = new Set((pd.data ?? []).map((x) => x.district_id));
       setD({ p: p.data, services: sv.data ?? [], rating: r.data, reviews: rv ?? [],
         districts: (ds.data ?? []).filter((x) => ids.has(x.id)).map((x) => x.name) });
