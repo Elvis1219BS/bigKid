@@ -89,9 +89,9 @@ create policy ca_delete on client_addresses for delete to authenticated using (c
 alter table service_requests
   add column offering_id bigint references provider_offerings(id),
   add column offering_name text,
-  add column offering_price numeric(10,2),
+  add column offering_price numeric(10,2) check (offering_price > 0 and offering_price <= 100000),
   add column address_id bigint references client_addresses(id) on delete set null,
-  add column visit_fee numeric(10,2),
+  add column visit_fee numeric(10,2) check (visit_fee > 0 and visit_fee <= 1000),
   add column quoted_price numeric(10,2) check (quoted_price > 0 and quoted_price <= 100000),
   add column outcome request_outcome,
   add column flagged boolean not null default false,
