@@ -32,3 +32,8 @@ export const s = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
 });
+
+export const chip = (on: boolean) => ({
+  borderWidth: 1, borderColor: on ? '#208AEF' : '#bbb', backgroundColor: on ? '#208AEF' : 'transparent',
+  borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12,
+});
