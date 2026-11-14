@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 
 type Role = 'cliente' | 'proveedor' | null;
@@ -35,13 +35,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, [loadRole]);
 
+  const uid = useRef<string | null | undefined>(undefined);
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      return load(data.session);
-    });
+    // INITIAL_SESSION fires on subscribe; reload only when the user changes so
+    // TOKEN_REFRESHED / foreground SIGNED_IN don't remount the navigator.
     const { data } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
+      const id = s?.user.id ?? null;
+      if (id === uid.current) return;
+      uid.current = id;
       setLoading(true);
       // Defer: supabase calls inside this callback can deadlock the auth lock.
       setTimeout(() => load(s), 0);

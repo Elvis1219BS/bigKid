@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { Button } from '@/components/ui';
 import { registerPushToken } from '@/lib/push';
+import { supabase } from '@/lib/supabase';
 import { SessionProvider, useAuth } from '@/lib/session';
 
 function Gate() {
@@ -16,6 +17,7 @@ function Gate() {
       <View style={{ flex: 1, justifyContent: 'center', padding: 20, gap: 12 }}>
         <Text style={{ fontSize: 18 }}>No pudimos cargar tu cuenta.</Text>
         <Button title="Reintentar" onPress={refresh} />
+        <Button title="Cerrar sesión" onPress={() => supabase.auth.signOut()} secondary />
       </View>
     );
   const provider = role === 'proveedor' && !providerMissing;
