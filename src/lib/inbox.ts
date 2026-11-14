@@ -1,4 +1,4 @@
-import type { RequestStatus } from '@/lib/requests';
+import { isActive, type RequestStatus } from '@/lib/requests';
 
 // Accepts "150", "150.50", "150,50"; returns null for NaN / <= 0.
 export function parseAmount(input: string): number | null {
@@ -16,7 +16,7 @@ export const amountError = (input: string): string | null =>
 
 export type InboxGroup = 'Pendientes' | 'Aceptadas' | 'Historial';
 export const groupOf = (s: RequestStatus): InboxGroup =>
-  s === 'pendiente' ? 'Pendientes' : s === 'aceptada' ? 'Aceptadas' : 'Historial';
+  s === 'pendiente' ? 'Pendientes' : isActive(s) ? 'Aceptadas' : 'Historial';
 
 export function groupRequests<T extends { status: RequestStatus }>(rows: T[]): { title: InboxGroup; data: T[] }[] {
   return (['Pendientes', 'Aceptadas', 'Historial'] as const)

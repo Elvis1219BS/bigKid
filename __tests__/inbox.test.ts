@@ -1,5 +1,7 @@
 import { amountError, groupRequests, parseAmount } from '@/lib/inbox';
 
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+
 test('parseAmount', () => {
   expect(parseAmount('150')).toBe(150);
   expect(parseAmount('150,50')).toBe(150.5);
