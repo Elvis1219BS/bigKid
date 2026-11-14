@@ -17,7 +17,8 @@
       "predictiveBackGestureEnabled": false,
       "package": "pe.bigkid.app",
       "permissions": [
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -50,7 +51,16 @@
       "reactCompiler": true
     },
     "extra": {
-      "privacyPolicyUrl": "https://example.com/privacidad"
-    }
+      "privacyPolicyUrl": "https://example.com/privacidad",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "dc9d7ef2-4ed6-496b-87bb-609482d85dab"
+      }
+    },
+    "owner": "elvisbs19"
   }
 }
