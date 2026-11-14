@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 // Brand palette from the Bigkid logo: ink on warm paper.
 export const colors = {
@@ -43,6 +45,9 @@ export const s = StyleSheet.create({
   btnText: { color: colors.paper, fontWeight: '600', fontSize: 16 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   muted: { color: colors.muted },
+  cube: { aspectRatio: 1.3, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, borderBottomWidth: 3, borderBottomColor: colors.ink, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 },
+  cubeLabel: { fontWeight: '600', color: colors.ink, textAlign: 'center' },
+  circle: { position: 'absolute', borderRadius: 999, backgroundColor: colors.ink, opacity: 0.06 },
   card: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 12, padding: 12 },
 });
 
@@ -60,3 +65,36 @@ export const stackOptions = {
   headerShadowVisible: false,
   contentStyle: { backgroundColor: colors.paper },
 };
+
+export const tabOptions = {
+  headerStyle: { backgroundColor: colors.paper },
+  headerTintColor: colors.ink,
+  headerShadowVisible: false,
+  tabBarStyle: { backgroundColor: colors.ink, borderTopWidth: 0 },
+  tabBarActiveTintColor: colors.paper,
+  tabBarInactiveTintColor: colors.muted,
+  sceneStyle: { backgroundColor: colors.paper },
+};
+
+export function Cube({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const to = (v: number) => Animated.timing(scale, { toValue: v, duration: 80, useNativeDriver: true }).start();
+  return (
+    <Animated.View style={{ flex: 1, transform: [{ scale }] }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+        onPressIn={() => to(0.97)} onPressOut={() => to(1)} style={s.cube}>
+        <MaterialCommunityIcons name={icon as never} size={32} color={colors.ink} />
+        <Text style={s.cubeLabel}>{label}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+export function BgCircles() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[s.circle, { width: 220, height: 220, top: -70, right: -70 }]} />
+      <View style={[s.circle, { width: 160, height: 160, bottom: 40, left: -60 }]} />
+    </View>
+  );
+}
