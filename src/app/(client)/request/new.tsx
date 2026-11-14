@@ -89,6 +89,7 @@ export default function NewRequest() {
       router.replace({ pathname: '/(client)/request/[id]', params: { id: String(id) } });
     } catch (x: any) {
       Alert.alert('Error', errorMessage(x));
+    } finally {
       inFlight.current = false;
       setBusy(false);
     }

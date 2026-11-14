@@ -45,8 +45,7 @@ export default function ClientRequestDetail() {
       }
       const q = await supabase.from('quotes').select('price, note, after_visit').eq('request_id', id).eq('status', 'vigente').maybeSingle();
       setQuote(q.data);
-      const contactable = ['visita_agendada', 'visita_en_camino', 'visita_realizada', 'confirmada', 'en_camino', 'en_curso'].includes(data.status);
-      setPhone(contactable ? (await getRequestContact(id))?.[0]?.provider_phone ?? null : null);
+      setPhone((await getRequestContact(id))?.[0]?.provider_phone ?? null);
       if (data.status === 'completada') {
         const r = await supabase.from('reviews').select('request_id').eq('request_id', id).maybeSingle();
         setReviewed(!!r.data);
@@ -71,10 +70,15 @@ export default function ClientRequestDetail() {
   const actions = clientActions(st, req.visited_at !== null, req.started_at);
   const has = (a: (typeof actions)[number]) => actions.includes(a);
   const fee = req.visit_fee;
-  const accepted = !['pendiente', 'visita_propuesta', 'cotizada'].includes(st) && !['rechazada', 'cancelada', 'expirada'].includes(st);
-  const other = () => router.push({ pathname: '/(client)/providers', params: {
-    category: String(req.category_id), district: String(req.district_id), description: req.description, photos: JSON.stringify(req.photo_urls),
-  } });
+  const steps = timelineSteps(req);
+  const showTimeline = !['rechazada', 'cancelada', 'expirada'].includes(st) && steps.some((x) => x.at);
+  const other = async () => {
+    const a = await supabase.from('client_addresses').select('district_id').eq('is_default', true).maybeSingle();
+    if (a.error || !a.data) return router.push('/(client)/addresses');
+    router.push({ pathname: '/(client)/providers', params: {
+      category: String(req.category_id), district: String(a.data.district_id), description: req.description, photos: JSON.stringify(req.photo_urls),
+    } });
+  };
 
   return (
     <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
@@ -100,11 +104,13 @@ export default function ClientRequestDetail() {
           {!!quote.note && <Text>{quote.note}</Text>}
           {quote.after_visit && fee != null && <Text style={s.muted}>Incluye el costo de la visita de S/ {fee}</Text>}
           <Button title="Aceptar cotización" disabled={busy} onPress={() => run(() => respondQuote(req.id, true))} />
-          <Button title="Rechazar" secondary disabled={busy} onPress={() => run(() => respondQuote(req.id, false))} />
+          <Button title="Rechazar" secondary disabled={busy} onPress={() => quote.after_visit
+            ? confirm('Rechazar cotización', `Si rechazas, se cerrará el servicio y se cobrará la visita de S/ ${fee}`, () => respondQuote(req.id, false))
+            : run(() => respondQuote(req.id, false))} />
         </View>
       )}
 
-      {accepted && <Timeline steps={timelineSteps(req)} />}
+      {showTimeline && <Timeline steps={steps} />}
 
       {phone && (
         <Button title="Abrir WhatsApp" secondary
@@ -121,7 +127,7 @@ export default function ClientRequestDetail() {
           onPress={() => confirm('Reportar problema', 'Revisaremos tu caso.', () => reportProblem(req.id))} />
       )}
 
-      {(st === 'rechazada' || st === 'expirada') && <Button title="Elegir otro proveedor" onPress={other} />}
+      {(st === 'rechazada' || st === 'expirada' || st === 'cancelada') && <Button title="Elegir otro proveedor" onPress={other} />}
 
       {st === 'completada' && !reviewed && (
         <View style={{ gap: 8 }}>

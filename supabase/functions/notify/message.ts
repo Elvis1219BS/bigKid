@@ -4,7 +4,6 @@ const c = (title: string, body: string): Notification => ({ to: 'client', title,
 const p = (title: string, body: string): Notification => ({ to: 'provider', title, body })
 
 const ON_UPDATE: Record<string, Notification[]> = {
-  aceptada: [c('Solicitud aceptada', 'El profesional aceptó tu solicitud.')],
   cotizada: [c('Tienes una cotización', 'Revisa el precio y acepta o rechaza.')],
   visita_propuesta: [c('Te proponen una visita técnica', 'Revisa el costo y acepta la visita.')],
   visita_agendada: [p('Visita aceptada', 'El cliente aceptó la visita técnica.')],
@@ -27,7 +26,7 @@ const CANCELADA = { title: 'Solicitud cancelada', body: 'Una solicitud fue cance
 
 export function buildNotification(
   type: 'INSERT' | 'UPDATE',
-  record: { status: string; client_id: string; provider_id: string; completed_by?: string | null; outcome?: string | null },
+  record: { status: string; client_id: string; provider_id: string; outcome?: string | null },
   old: { status: string } | null,
 ): Notification[] {
   if (type === 'INSERT') {
@@ -35,11 +34,12 @@ export function buildNotification(
   }
   if (old?.status === record.status) return []
   if (record.status === 'cancelada') return [{ to: 'client', ...CANCELADA }, { to: 'provider', ...CANCELADA }]
-  if (record.status === 'completada' && record.completed_by === 'cliente') {
-    return [{ to: 'provider', title: 'Trabajo marcado como completado', body: 'Registra el monto cobrado en la app.' }]
-  }
   if (record.status === 'completada' && record.outcome === 'solo_visita') {
-    return [c('Visita cerrada', 'La visita técnica quedó cerrada.')]
+    return [c('Visita cerrada', 'La visita técnica quedó cerrada.'), p('Visita cerrada', 'Cobra solo la visita técnica.')]
+  }
+  // Client declined a quote / visit proposal: the client needs no "provider couldn't accept" message.
+  if (record.status === 'rechazada' && (old?.status === 'cotizada' || old?.status === 'visita_propuesta')) {
+    return [old.status === 'cotizada' ? p('Cotización rechazada', 'El cliente rechazó tu cotización.') : p('Visita rechazada', 'El cliente rechazó la visita técnica.')]
   }
   // A quote rejection goes back to pendiente / visita_realizada.
   if (old?.status === 'cotizada' && (record.status === 'pendiente' || record.status === 'visita_realizada')) {

@@ -50,8 +50,7 @@ export default function ProviderRequestDetail() {
       setQuotes(q.data ?? []);
       const mine = (await getMyProviderContact())?.[0];
       setMyFee(mine?.visit_fee ?? null);
-      const contactable = ['visita_agendada', 'visita_en_camino', 'visita_realizada', 'confirmada', 'en_camino', 'en_curso'].includes(data.status);
-      const c = contactable ? (await getRequestContact(id))?.[0] : null;
+      const c = (await getRequestContact(id))?.[0];
       setContact({ phone: c?.client_phone ?? null, address: c?.address ?? null });
     } catch (e: any) { Alert.alert('Error', errorMessage(e)); }
   }, [id]);

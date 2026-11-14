@@ -65,7 +65,7 @@ export default function Addresses() {
             <Text style={s.label}>{a.label}{a.is_default ? ' · Predeterminada' : ''}</Text>
             <Text style={s.muted}>{a.address} · {dname(a.district_id)}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => remove(a.id)} disabled={busy}><Text style={s.err}>Eliminar</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => Alert.alert('Eliminar dirección', `¿Eliminar ${a.label}?`, [{ text: 'Volver', style: 'cancel' }, { text: 'Eliminar', style: 'destructive', onPress: () => remove(a.id) }])} disabled={busy}><Text style={s.err}>Eliminar</Text></Pressable>
         </View>
       ))}
       <Text style={[s.title, { fontSize: 20, marginTop: 8 }]}>Nueva dirección</Text>

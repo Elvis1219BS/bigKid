@@ -83,11 +83,11 @@ end $$;
 create function cascade_provider_block() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  update quotes set status = 'rechazada' where status = 'vigente'
-    and request_id in (select id from service_requests where provider_id = new.profile_id);
   update service_requests set status = 'cancelada', status_changed_at = now(), updated_at = now()
   where provider_id = new.profile_id and status in ('pendiente','visita_propuesta','visita_agendada',
     'visita_en_camino','visita_realizada','cotizada','confirmada','en_camino','en_curso');
+  update quotes set status = 'rechazada' where status = 'vigente'
+    and request_id in (select id from service_requests where provider_id = new.profile_id);
   return null;
 end $$;
 create trigger providers_block_cascade after update of status on providers
@@ -97,11 +97,11 @@ create trigger providers_block_cascade after update of status on providers
 create or replace function anonymize_user(p_uid uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  update quotes set status = 'rechazada' where status = 'vigente'
-    and request_id in (select id from service_requests where client_id = p_uid or provider_id = p_uid);
   update service_requests set status = 'cancelada', status_changed_at = now(), updated_at = now()
   where (client_id = p_uid or provider_id = p_uid) and status in ('pendiente','visita_propuesta','visita_agendada',
     'visita_en_camino','visita_realizada','cotizada','confirmada','en_camino','en_curso');
+  update quotes set status = 'rechazada' where status = 'vigente'
+    and request_id in (select id from service_requests where client_id = p_uid or provider_id = p_uid);
   update service_requests set address = null, photo_urls = '{}' where client_id = p_uid;
   delete from client_addresses where client_id = p_uid;
 

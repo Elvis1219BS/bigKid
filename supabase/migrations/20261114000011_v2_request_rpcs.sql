@@ -49,7 +49,7 @@ begin
   end if;
   insert into service_requests (client_id, provider_id, category_id, district_id, description, address, scheduled_at,
     photo_urls, offering_id, offering_name, offering_price, address_id)
-  values (auth.uid(), o.provider_id, o.category_id, a.district_id, p_description, a.address, p_scheduled_at,
+  values (auth.uid(), o.provider_id, o.category_id, a.district_id, p_description, a.address || coalesce(' (Ref: ' || a.reference || ')', ''), p_scheduled_at,
     coalesce(p_photo_urls, '{}'), o.id, o.name, o.price, a.id)
   returning id into v_id;
   return v_id;
@@ -118,7 +118,7 @@ begin
   r := lock_request(p_request_id, 'c');
   if r.status <> 'visita_propuesta' then raise exception 'transicion_invalida'; end if;
   update service_requests set status = case when p_accept then 'visita_agendada' else 'rechazada' end::request_status,
-    visit_scheduled_at = case when p_accept then scheduled_at end,
+    visit_scheduled_at = case when p_accept then now() end,
     status_changed_at = now(), updated_at = now() where id = r.id;
 end $$;
 

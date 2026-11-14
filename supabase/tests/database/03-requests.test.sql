@@ -1,5 +1,5 @@
 begin;
-select plan(61);
+select plan(63);
 
 select tests.create_user('cliente', '+51933333331') as c1 \gset
 select tests.create_user('cliente', '+51933333332') as c2 \gset
@@ -30,9 +30,13 @@ select throws_ok(format($$select create_request(%s,'x',%s,now()+interval '1 day'
 
 -- direct happy path
 reset role;
+update client_addresses set reference = 'Piso 2' where id = :a1;
 select tests.authenticate_as(:'c1');
 select create_request(:o1, 'Arreglar fuga', :a1, now() + interval '1 day', '{}') as r1 \gset
 select is((select status::text || offering_price::text from service_requests where id = :'r1'), 'pendiente80.00', 'created with snapshots');
+reset role;
+select is((select address from service_requests where id = :'r1'), 'Av. Test 123 (Ref: Piso 2)', 'address copied with reference');
+select tests.authenticate_as(:'c1');
 select is((select client_name from get_request_contact(:'r1')), null, 'pendiente: contact hidden (client)');
 reset role;
 reset role;
@@ -75,6 +79,9 @@ reset role;
 select tests.authenticate_as(:'c1');
 select lives_ok(format($$select respond_visit(%L, true)$$, :'r2'), 'accept visit');
 select is((select client_phone from get_request_contact(:'r2')), '+51933333331', 'visita_agendada: revealed');
+reset role;
+select ok((select visit_scheduled_at > now() - interval '1 minute' and visit_scheduled_at <= now() from service_requests where id = :'r2'), 'visit_scheduled_at = acceptance time');
+select tests.authenticate_as(:'c1');
 reset role;
 reset role;
 select tests.authenticate_as(:'pa');
