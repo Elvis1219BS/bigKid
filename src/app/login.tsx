@@ -41,17 +41,9 @@ export default function Login() {
     if (error || !data.url) return error?.message ?? 'No se pudo iniciar con Google';
     const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
     if (res.type !== 'success') return;
-    const u = new URL(res.url);
-    const code = u.searchParams.get('code');
-    if (code) {
-      const { error: e } = await supabase.auth.exchangeCodeForSession(code);
-      return e?.message;
-    }
-    const h = new URLSearchParams(u.hash.replace(/^#/, ''));
-    const access_token = h.get('access_token');
-    const refresh_token = h.get('refresh_token');
-    if (!access_token || !refresh_token) return 'No se pudo iniciar con Google';
-    const { error: e } = await supabase.auth.setSession({ access_token, refresh_token });
+    const code = new URL(res.url).searchParams.get('code');
+    if (!code) return 'No se pudo iniciar con Google';
+    const { error: e } = await supabase.auth.exchangeCodeForSession(code);
     return e?.message;
   });
 

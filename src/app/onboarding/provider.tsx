@@ -41,7 +41,9 @@ export default function ProviderOnboarding() {
     if (Object.keys(e).length || !normalized) return;
     setBusy(true);
     try {
-      const uid = await insertProfile('proveedor', name.trim(), normalized);
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error('Sesión no válida');
+      const uid = u.user.id;
       let photo_url: string | undefined;
       if (photo) {
         const path = `${uid}/${Date.now()}.jpg`;
@@ -50,6 +52,7 @@ export default function ProviderOnboarding() {
         if (error) throw error;
         photo_url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
       }
+      await insertProfile('proveedor', name.trim(), normalized); // tolerates an existing profile
       const { error } = await supabase.from('providers').insert({
         profile_id: uid, type, display_name: display.trim(), document_number: doc, bio: bio.trim() || null, photo_url,
       });

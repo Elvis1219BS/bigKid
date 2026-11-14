@@ -1,9 +1,13 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { ScrollView, Text } from 'react-native';
 import { Button, s } from '@/components/ui';
+import { useAuth } from '@/lib/session';
 
 export default function Role() {
   const router = useRouter();
+  const { role } = useAuth();
+  // Profile exists but providers row is missing: resume provider onboarding.
+  if (role === 'proveedor') return <Redirect href="/onboarding/provider" />;
   return (
     <ScrollView contentContainerStyle={s.screen}>
       <Text style={s.title}>¿Cómo quieres usar BigKid?</Text>

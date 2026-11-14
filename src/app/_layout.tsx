@@ -1,21 +1,30 @@
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { Button } from '@/components/ui';
 import { registerPushToken } from '@/lib/push';
 import { SessionProvider, useAuth } from '@/lib/session';
 
 function Gate() {
-  const { session, role, loading } = useAuth();
+  const { session, role, providerMissing, loading, error, refresh } = useAuth();
   useEffect(() => {
     if (role) registerPushToken();
   }, [role]);
   if (loading) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (error)
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 20, gap: 12 }}>
+        <Text style={{ fontSize: 18 }}>No pudimos cargar tu cuenta.</Text>
+        <Button title="Reintentar" onPress={refresh} />
+      </View>
+    );
+  const provider = role === 'proveedor' && !providerMissing;
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />
       </Stack.Protected>
-      <Stack.Protected guard={!!session && !role}>
+      <Stack.Protected guard={!!session && (!role || providerMissing)}>
         <Stack.Screen name="onboarding/role" />
         <Stack.Screen name="onboarding/client" />
         <Stack.Screen name="onboarding/provider" />
@@ -23,7 +32,7 @@ function Gate() {
       <Stack.Protected guard={role === 'cliente'}>
         <Stack.Screen name="(client)" />
       </Stack.Protected>
-      <Stack.Protected guard={role === 'proveedor'}>
+      <Stack.Protected guard={provider}>
         <Stack.Screen name="(provider)" />
       </Stack.Protected>
       <Stack.Protected guard={!!role}>
