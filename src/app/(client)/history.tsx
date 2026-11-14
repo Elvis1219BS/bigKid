@@ -1,11 +1,5 @@
-import { Text, View } from 'react-native';
-import { s } from '@/components/ui';
+import { RequestList } from '@/components/RequestList';
 
-// Placeholder: rebuilt in v2 Task 7.
-export default function EnConstruccion() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={s.title}>En construcción</Text>
-    </View>
-  );
+export default function History() {
+  return <RequestList active={false} empty="Aún no tienes solicitudes anteriores" />;
 }

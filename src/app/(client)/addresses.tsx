@@ -69,7 +69,7 @@ export default function Addresses() {
         </View>
       ))}
       <Text style={[s.title, { fontSize: 20, marginTop: 8 }]}>Nueva dirección</Text>
-      <Field label="Nombre (Casa, Trabajo)" value={label} onChangeText={setLabel} autoCapitalize="sentences" />
+      <Field label="Nombre (Casa, Trabajo)" maxLength={30} value={label} onChangeText={setLabel} autoCapitalize="sentences" />
       <Field label="Dirección" value={address} onChangeText={setAddress} autoCapitalize="sentences" />
       <Field label="Distrito" value={q} onChangeText={(v) => { setQ(v); setDistrict(null); }} placeholder="Buscar distrito" />
       {district === null && !!q && shown.map((d) => (
