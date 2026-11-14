@@ -5,7 +5,7 @@ import { tabOptions } from '@/components/ui';
 
 const tab = (title: string, icon: string) => ({
   title,
-  tabBarIcon: ({ color, size }: { color: ColorValue; size: number }) => <MaterialCommunityIcons name={icon as never} size={size} color={color} />,
+  tabBarIcon: ({ color, size }: { color: ColorValue; size: number }) => <MaterialCommunityIcons name={icon as never} size={size} color={color as string} />,
 });
 const hidden = { href: null };
 
