@@ -30,14 +30,16 @@ export type ClientAction =
   | 'aceptar_cotizacion' | 'rechazar_cotizacion' | 'aceptar_visita' | 'rechazar_visita'
   | 'cancelar' | 'cancelar_paga_visita' | 'reportar';
 
-export function clientActions(status: RequestStatus, afterVisitQuote: boolean, startedAt: string | null, now = new Date()): ClientAction[] {
+export function clientActions(status: RequestStatus, visited: boolean, startedAt: string | null, now = new Date()): ClientAction[] {
   switch (status) {
-    case 'pendiente': case 'visita_agendada': case 'visita_en_camino': case 'confirmada': case 'en_camino':
+    case 'pendiente': case 'visita_agendada': case 'visita_en_camino':
       return ['cancelar'];
+    case 'confirmada': case 'en_camino':
+      return [visited ? 'cancelar_paga_visita' : 'cancelar'];
     case 'visita_propuesta': return ['aceptar_visita', 'rechazar_visita', 'cancelar'];
     case 'visita_realizada': return ['cancelar_paga_visita'];
     case 'cotizada':
-      return ['aceptar_cotizacion', 'rechazar_cotizacion', afterVisitQuote ? 'cancelar_paga_visita' : 'cancelar'];
+      return ['aceptar_cotizacion', 'rechazar_cotizacion', visited ? 'cancelar_paga_visita' : 'cancelar'];
     case 'en_curso':
       return startedAt && now.getTime() - new Date(startedAt).getTime() > 48 * 3600e3 ? ['reportar'] : [];
     default: return [];
@@ -64,6 +66,10 @@ const ERRORS: [string, string][] = [
   ['fecha_invalida', 'Elige una fecha futura'],
   ['datos_incompletos', 'Completa los datos requeridos'],
   ['monto_invalido', 'Ingresa un monto válido'],
+  ['limite_cotizaciones', 'Ya enviaste el máximo de 2 cotizaciones'],
+  ['costo_visita_requerido', 'Configura el costo de la visita'],
+  ['servicio_no_disponible', 'Este servicio ya no está disponible'],
+  ['direccion_invalida', 'Elige una dirección válida'],
   ['calificacion_invalida', 'Elige de 1 a 5 estrellas'],
 ];
 

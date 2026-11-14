@@ -8,6 +8,10 @@ test('errorMessage', () => {
   expect(errorMessage({ message: 'duplicate key', code: '23505' })).toBe('Ya dejaste una reseña');
   expect(errorMessage({ message: 'zzz' })).toBe('Ocurrió un error, intenta de nuevo');
   expect(errorMessage({})).toBe('Ocurrió un error, intenta de nuevo');
+  expect(errorMessage({ message: 'limite_cotizaciones' })).toBe('Ya enviaste el máximo de 2 cotizaciones');
+  expect(errorMessage({ message: 'costo_visita_requerido' })).toBe('Configura el costo de la visita');
+  expect(errorMessage({ message: 'servicio_no_disponible' })).toBe('Este servicio ya no está disponible');
+  expect(errorMessage({ message: 'direccion_invalida' })).toBe('Elige una dirección válida');
   for (const m of ['monto_invalido', 'fecha_invalida', 'datos_incompletos', 'proveedor_no_disponible'])
     expect(errorMessage({ message: m })).not.toBe('Ocurrió un error, intenta de nuevo');
 });
@@ -36,6 +40,9 @@ test('clientActions', () => {
   expect(clientActions('visita_propuesta', false, null, now)).toEqual(['aceptar_visita', 'rechazar_visita', 'cancelar']);
   expect(clientActions('visita_realizada', true, null, now)).toEqual(['cancelar_paga_visita']);
   expect(clientActions('en_camino', false, null, now)).toEqual(['cancelar']);
+  expect(clientActions('en_camino', true, null, now)).toEqual(['cancelar_paga_visita']);
+  expect(clientActions('confirmada', false, null, now)).toEqual(['cancelar']);
+  expect(clientActions('confirmada', true, null, now)).toEqual(['cancelar_paga_visita']);
   expect(clientActions('en_curso', false, ago(47), now)).toEqual([]);
   expect(clientActions('en_curso', false, ago(49), now)).toEqual(['reportar']);
   expect(clientActions('completada', false, null, now)).toEqual([]);
