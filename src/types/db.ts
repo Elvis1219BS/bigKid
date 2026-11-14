@@ -284,6 +284,11 @@ isOneToOne: false
               "address": string,"client_name": string,"client_phone": string,"provider_phone": string
             }[]
                            },
+"provider_reviews":
+{ Args: { "p_provider_id": string }; Returns: {
+              "comment": string,"created_at": string,"rating": number
+            }[]
+                           },
 "search_providers":
 { Args: { "p_category_id": number,"p_district_id": number }; Returns: {
               "avg_rating": number,"display_name": string,"photo_url": string,"price_from": number,"provider_id": string,"review_count": number

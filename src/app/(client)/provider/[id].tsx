@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, Text } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, Text, View } from 'react-native';
 import { Button, s } from '@/components/ui';
-import { errorMessage } from '@/lib/requests';
+import { errorMessage, providerReviews } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
 
 type Data = {
@@ -10,6 +10,7 @@ type Data = {
   services: { category_id: number; price_from: number; description: string | null }[];
   districts: string[];
   rating: { avg_rating: number | null; review_count: number | null } | null;
+  reviews: { rating: number; comment: string | null; created_at: string }[];
 };
 
 export default function ProviderDetail() {
@@ -19,17 +20,18 @@ export default function ProviderDetail() {
 
   useEffect(() => {
     (async () => {
-      const [p, sv, pd, ds, r] = await Promise.all([
+      const [p, sv, pd, ds, r, rv] = await Promise.all([
         supabase.from('providers').select('display_name, bio, photo_url').eq('profile_id', id).maybeSingle(),
         supabase.from('provider_services').select('category_id, price_from, description').eq('provider_id', id),
         supabase.from('provider_districts').select('district_id').eq('provider_id', id),
         supabase.from('districts').select('id, name'),
         supabase.from('provider_ratings').select('avg_rating, review_count').eq('provider_id', id).maybeSingle(),
+        providerReviews(id).catch(() => []),
       ]);
       const e = p.error ?? sv.error ?? pd.error ?? ds.error ?? r.error;
       if (e || !p.data) return Alert.alert('Error', e ? errorMessage(e) : 'Proveedor no disponible');
       const ids = new Set((pd.data ?? []).map((x) => x.district_id));
-      setD({ p: p.data, services: sv.data ?? [], rating: r.data,
+      setD({ p: p.data, services: sv.data ?? [], rating: r.data, reviews: rv ?? [],
         districts: (ds.data ?? []).filter((x) => ids.has(x.id)).map((x) => x.name) });
     })();
   }, [id]);
@@ -53,6 +55,15 @@ export default function ProviderDetail() {
       ))}
       <Text style={s.label}>Distritos</Text>
       <Text>{d.districts.join(', ')}</Text>
+      <Text style={s.label}>Reseñas</Text>
+      {d.reviews.length === 0 && <Text style={{ color: '#666' }}>Sin reseñas aún</Text>}
+      {d.reviews.map((x, i) => (
+        <View key={i} style={{ gap: 2 }}>
+          <Text style={{ color: '#F5A623' }}>{'★'.repeat(x.rating)}<Text style={{ color: '#ccc' }}>{'★'.repeat(5 - x.rating)}</Text></Text>
+          {!!x.comment && <Text>{x.comment}</Text>}
+          <Text style={{ color: '#666' }}>{new Date(x.created_at).toLocaleDateString('es-PE')}</Text>
+        </View>
+      ))}
       <Button title="Solicitar servicio" disabled={!category || !district}
         onPress={() => router.push({ pathname: '/(client)/request/new', params: { provider: id, category, district } })} />
     </ScrollView>

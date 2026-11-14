@@ -70,3 +70,6 @@ export const createReview = async (id: string, rating: number, comment: string) 
 
 export const searchProviders = async (categoryId: number, districtId: number) =>
   check(await supabase.rpc('search_providers', { p_category_id: categoryId, p_district_id: districtId }));
+
+export const providerReviews = async (providerId: string) =>
+  check(await supabase.rpc('provider_reviews', { p_provider_id: providerId }));
