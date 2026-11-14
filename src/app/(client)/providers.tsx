@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { s } from '@/components/ui';
+import { colors, s } from '@/components/ui';
 import { errorMessage, searchProviders } from '@/lib/requests';
 
 type Row = NonNullable<Awaited<ReturnType<typeof searchProviders>>>[number];
@@ -23,7 +23,7 @@ export default function Providers() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (!rows && !err) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!rows && !err) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   return (
     <FlatList
       data={rows ?? []}
@@ -34,13 +34,13 @@ export default function Providers() {
       ListEmptyComponent={<Text>Aún no hay proveedores en tu distrito para este servicio</Text>}
       renderItem={({ item }) => (
         <Pressable onPress={() => router.push({ pathname: '/(client)/provider/[id]', params: { id: item.provider_id, category, district } })}
-          style={[s.row, { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12 }]}>
+          style={[s.row, s.card]}>
           {item.photo_url ? <Image source={{ uri: item.photo_url }} style={{ width: 56, height: 56, borderRadius: 28 }} />
-            : <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#eee' }} />}
+            : <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.border }} />}
           <View style={{ flex: 1 }}>
             <Text style={s.label}>{item.display_name}</Text>
             <Text>Desde S/ {item.price_from}</Text>
-            <Text style={{ color: '#666' }}>
+            <Text style={s.muted}>
               {item.review_count > 0 ? `★ ${Number(item.avg_rating).toFixed(1)} (${item.review_count})` : 'Sin reseñas aún'}
             </Text>
           </View>

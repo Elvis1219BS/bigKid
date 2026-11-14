@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { Button } from '@/components/ui';
+import { Button, colors } from '@/components/ui';
 import { registerPushToken } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { SessionProvider, useAuth } from '@/lib/session';
@@ -11,18 +11,18 @@ function Gate() {
   useEffect(() => {
     if (role) registerPushToken();
   }, [role]);
-  if (loading) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (loading) return <ActivityIndicator color={colors.ink} style={{ flex: 1, backgroundColor: colors.paper }} />;
   if (error)
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 20, gap: 12 }}>
-        <Text style={{ fontSize: 18 }}>No pudimos cargar tu cuenta.</Text>
+      <View style={{ flex: 1, justifyContent: 'center', padding: 20, gap: 12, backgroundColor: colors.paper }}>
+        <Text style={{ fontSize: 18, color: colors.ink }}>No pudimos cargar tu cuenta.</Text>
         <Button title="Reintentar" onPress={refresh} />
         <Button title="Cerrar sesión" onPress={() => supabase.auth.signOut()} secondary />
       </View>
     );
   const provider = role === 'proveedor' && !providerMissing;
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />
       </Stack.Protected>

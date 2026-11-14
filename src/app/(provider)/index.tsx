@@ -1,7 +1,7 @@
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
-import { s } from '@/components/ui';
+import { colors, s } from '@/components/ui';
 import { useAuth } from '@/lib/session';
 import { groupRequests } from '@/lib/inbox';
 import { errorMessage, statusLabel, type RequestStatus } from '@/lib/requests';
@@ -37,7 +37,7 @@ export default function ProviderHome() {
     setRefreshing(false);
   };
 
-  if (!rows && !err) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!rows && !err) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   const banner = status === 'pendiente' ? 'Tu perfil está en revisión' : status === 'bloqueado' ? 'Tu cuenta está suspendida' : '';
 
   return (
@@ -48,7 +48,7 @@ export default function ProviderHome() {
       contentContainerStyle={{ padding: 20, gap: 8 }}
       ListHeaderComponent={
         <View style={{ gap: 8, marginBottom: 8 }}>
-          {!!banner && <Text style={{ backgroundColor: '#FFF3CD', padding: 12, borderRadius: 8 }}>{banner}</Text>}
+          {!!banner && <Text style={{ backgroundColor: colors.warnBg, padding: 12, borderRadius: 8 }}>{banner}</Text>}
           {!!err && <Text style={s.err}>{err}</Text>}
           <View style={s.row}>
             <Link href="/(provider)/profile">Mi perfil</Link>
@@ -60,9 +60,9 @@ export default function ProviderHome() {
       renderSectionHeader={({ section }) => <Text style={[s.label, { marginTop: 8 }]}>{section.title}</Text>}
       renderItem={({ item }) => (
         <Pressable onPress={() => router.push({ pathname: '/(provider)/request/[id]', params: { id: item.id } })}
-          style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, gap: 4 }}>
+          style={[s.card, { gap: 4 }]}>
           <Text numberOfLines={2}>{item.description}</Text>
-          <Text style={{ color: '#666' }}>{new Date(item.scheduled_at).toLocaleString('es-PE')} · {statusLabel(item.status)}</Text>
+          <Text style={s.muted}>{new Date(item.scheduled_at).toLocaleString('es-PE')} · {statusLabel(item.status)}</Text>
         </Pressable>
       )}
     />

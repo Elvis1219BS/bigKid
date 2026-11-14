@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Link, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
-import { Button, chip, s } from '@/components/ui';
+import { Button, chip, chipText, colors, s } from '@/components/ui';
 import { errorMessage } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
 
@@ -37,7 +37,7 @@ export default function ClientHome() {
     AsyncStorage.setItem('lastDistrictId', String(id)).catch(() => {});
   };
 
-  if (!cats) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!cats) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   return (
     <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <View style={s.row}>
@@ -48,7 +48,7 @@ export default function ClientHome() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {dists.map((d) => (
           <Pressable key={d.id} onPress={() => pickDistrict(d.id)} style={chip(district === d.id)}>
-            <Text style={{ color: district === d.id ? '#fff' : '#000' }}>{d.name}</Text>
+            <Text style={chipText(district === d.id)}>{d.name}</Text>
           </Pressable>
         ))}
       </View>
@@ -56,7 +56,7 @@ export default function ClientHome() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {cats.map((c) => (
           <Pressable key={c.id} onPress={() => setCat(c.id)} style={[chip(cat === c.id), { minWidth: '45%' }]}>
-            <Text style={{ color: cat === c.id ? '#fff' : '#000' }}>{c.icon ? `${c.icon} ` : ''}{c.name}</Text>
+            <Text style={chipText(cat === c.id)}>{c.icon ? `${c.icon} ` : ''}{c.name}</Text>
           </Pressable>
         ))}
       </View>

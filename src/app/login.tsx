@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { Image, ScrollView, Text } from 'react-native';
 import { Button, Field, s } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
@@ -49,7 +49,9 @@ export default function Login() {
 
   return (
     <ScrollView contentContainerStyle={s.screen} keyboardShouldPersistTaps="handled">
-      <Text style={s.title}>Bienvenido a BigKid</Text>
+      <Image source={require('../../assets/images/logo.png')} accessibilityLabel="Bigkid" resizeMode="contain"
+        style={{ width: 160, height: 160, alignSelf: 'center', marginBottom: 8 }} />
+      <Text style={[s.muted, { textAlign: 'center', marginBottom: 8 }]}>Servicios para tu hogar, con gente de confianza</Text>
       <Field label="Correo" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" />
       <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry />
       {!!msg && <Text style={s.err}>{msg}</Text>}
