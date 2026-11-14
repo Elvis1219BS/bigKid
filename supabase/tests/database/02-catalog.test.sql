@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(15);
 
 select tests.create_user('cliente', '+51922222221') as c1 \gset
 select tests.create_user('cliente', '+51922222222') as c2 \gset
@@ -17,6 +17,7 @@ insert into provider_districts values (:'pp',1),(:'pc',1);
 select throws_ok(format($$insert into providers(profile_id,type,display_name,document_number,status) values (%L,'independiente','x',null,'pendiente')$$, :'c1'), '23514', null, 'pendiente with null document rejected');
 
 select tests.authenticate_as(:'c1');
+select throws_ok(format($$insert into providers(profile_id,type,display_name,document_number) values (%L,'independiente','x','44444444')$$, :'c1'), '42501', null, 'cliente cannot create provider row');
 select is((select count(*) from providers where profile_id = :'pp'), 0::bigint, 'pending provider hidden');
 select is((select count(*) from providers where profile_id = :'pa'), 1::bigint, 'approved provider visible');
 select throws_ok('select document_number from providers', '42501', null, 'document_number not readable');
@@ -29,6 +30,10 @@ reset role;
 select tests.authenticate_as(:'pa');
 select throws_ok($$update providers set status='bloqueado'$$, '42501', null, 'provider cannot change status');
 select lives_ok($$update providers set bio='hola'$$, 'provider can update bio');
+select is((select status from providers where profile_id = :'pa'), 'aprobado'::provider_status, 'bio update keeps aprobado');
+select lives_ok($$update providers set document_number='87654321'$$, 'provider can change document');
+select is((select status from providers where profile_id = :'pa'), 'pendiente'::provider_status, 'document change resets to pendiente');
+select throws_ok($$truncate settings$$, '42501', null, 'authenticated cannot truncate');
 
 reset role;
 set local role anon;

@@ -15,9 +15,10 @@ alter table provider_districts enable row level security;
 alter table service_requests enable row level security;
 alter table settings enable row level security;
 
-revoke all on all tables in schema public from anon;
-revoke select, insert, update, delete on profiles, providers, categories, districts,
-  provider_services, provider_districts, service_requests, settings from authenticated;
+revoke all on all tables in schema public from anon, authenticated;
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
 
 grant select on categories, districts to authenticated;
 grant select, insert (id, role, full_name, phone, consent_version, expo_push_token), update (full_name, phone, expo_push_token) on profiles to authenticated;
@@ -35,7 +36,8 @@ create policy profiles_update on profiles for update to authenticated using (id 
 
 create policy providers_select on providers for select to authenticated
   using (status = 'aprobado' or profile_id = auth.uid());
-create policy providers_insert on providers for insert to authenticated with check (profile_id = auth.uid());
+create policy providers_insert on providers for insert to authenticated
+  with check (profile_id = auth.uid() and exists (select 1 from profiles where id = auth.uid() and role = 'proveedor'));
 create policy providers_update on providers for update to authenticated
   using (profile_id = auth.uid()) with check (profile_id = auth.uid());
 
@@ -66,3 +68,14 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function search_providers(int, int) from public, anon;
 grant execute on function search_providers(int, int) to authenticated;
+
+-- Changing identity data invalidates approval until re-reviewed.
+create function providers_reset_status() returns trigger language plpgsql as $$
+begin
+  if new.status = 'aprobado' and (new.type is distinct from old.type or new.document_number is distinct from old.document_number) then
+    new.status := 'pendiente';
+  end if;
+  return new;
+end $$;
+create trigger providers_reset_status before update on providers
+  for each row execute function providers_reset_status();
