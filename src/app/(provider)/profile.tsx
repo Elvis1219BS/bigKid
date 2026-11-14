@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Button, Field, s } from '@/components/ui';
-import { parseAmount } from '@/lib/inbox';
+import { amountError, parseAmount } from '@/lib/inbox';
 import { errorMessage } from '@/lib/requests';
 import { useAuth } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -51,7 +51,8 @@ export default function Profile() {
   const save = async () => {
     const enabled = Object.keys(prices).map(Number);
     const parsed = enabled.map((id) => [id, parseAmount(prices[id])] as const);
-    if (parsed.some(([, v]) => v === null)) return Alert.alert('Precio inválido', 'Ingresa un precio desde mayor a 0 en cada categoría elegida.');
+    const bad = enabled.map((id) => amountError(prices[id])).find(Boolean);
+    if (bad) return Alert.alert('Precio inválido', bad);
     setBusy(true);
     try {
       let photo_url = photoUrl;

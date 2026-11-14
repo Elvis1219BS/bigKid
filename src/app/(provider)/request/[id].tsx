@@ -2,7 +2,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, ScrollView, Text, View } from 'react-native';
 import { Button, Field, s } from '@/components/ui';
-import { parseAmount } from '@/lib/inbox';
+import { amountError, parseAmount } from '@/lib/inbox';
 import { errorMessage, getRequestContact, setFinalPrice, statusLabel, transitionRequest, type RequestStatus } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
 import { whatsappUrl } from '@/lib/whatsapp';
@@ -30,7 +30,7 @@ export default function RequestDetail() {
       setPhotos((r.data ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : [])));
     }
     if (data.status === 'aceptada' || data.status === 'completada') {
-      try { setContact((await getRequestContact(id))?.[0] ?? null); } catch { setContact(null); }
+      try { setContact((await getRequestContact(id))?.[0] ?? null); } catch (e: any) { setContact(null); Alert.alert('Error', errorMessage(e)); }
     } else setContact(null);
   }, [id]);
 
@@ -51,8 +51,9 @@ export default function RequestDetail() {
 
   const withAmount = (fn: (n: number) => Promise<unknown>) => {
     const n = parseAmount(amount);
-    if (n === null) return setAmountErr('Ingresa un monto válido mayor a 0');
-    setAmountErr('');
+    const bad = amountError(amount);
+    setAmountErr(bad ?? '');
+    if (n === null) return;
     run(() => fn(n));
   };
 
