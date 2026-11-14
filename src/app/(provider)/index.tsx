@@ -2,6 +2,7 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
 import { s } from '@/components/ui';
+import { useAuth } from '@/lib/session';
 import { groupRequests } from '@/lib/inbox';
 import { errorMessage, statusLabel, type RequestStatus } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
@@ -11,6 +12,7 @@ type PStatus = 'pendiente' | 'aprobado' | 'bloqueado';
 
 export default function ProviderHome() {
   const router = useRouter();
+  const uid = useAuth().session!.user.id;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [status, setStatus] = useState<PStatus | null>(null);
   const [err, setErr] = useState('');
@@ -19,13 +21,13 @@ export default function ProviderHome() {
   const load = useCallback(async () => {
     const [r, p] = await Promise.all([
       supabase.from('service_requests').select('id, description, scheduled_at, status').order('created_at', { ascending: false }),
-      supabase.from('providers').select('status').maybeSingle(),
+      supabase.from('providers').select('status').eq('profile_id', uid).maybeSingle(),
     ]);
     const e = r.error ?? p.error;
     setErr(e ? errorMessage(e) : '');
     if (r.data) setRows(r.data);
     if (p.data) setStatus(p.data.status);
-  }, []);
+  }, [uid]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
