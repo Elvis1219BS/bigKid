@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, View } from 'react-native';
-import { Button, s } from '@/components/ui';
+import { Button, colors, s } from '@/components/ui';
 import { errorMessage, providerReviews } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
 
@@ -44,13 +44,13 @@ export default function ProviderDetail() {
     supabase.from('categories').select('id, name').then(({ data }) => setCats(Object.fromEntries((data ?? []).map((c) => [c.id, c.name]))));
   }, []);
 
-  if (!d) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!d) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   const n = d.rating?.review_count ?? 0;
   return (
     <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       {d.p.photo_url && <Image source={{ uri: d.p.photo_url }} style={{ width: 96, height: 96, borderRadius: 48 }} />}
       <Text style={s.title}>{d.p.display_name}</Text>
-      <Text style={{ color: '#666' }}>{n > 0 ? `★ ${Number(d.rating!.avg_rating).toFixed(1)} (${n} reseñas)` : 'Sin reseñas aún'}</Text>
+      <Text style={s.muted}>{n > 0 ? `★ ${Number(d.rating!.avg_rating).toFixed(1)} (${n} reseñas)` : 'Sin reseñas aún'}</Text>
       {!!d.p.bio && <Text>{d.p.bio}</Text>}
       <Text style={s.label}>Servicios</Text>
       {d.services.map((x) => (
@@ -59,12 +59,12 @@ export default function ProviderDetail() {
       <Text style={s.label}>Distritos</Text>
       <Text>{d.districts.join(', ')}</Text>
       <Text style={s.label}>Reseñas</Text>
-      {d.reviews.length === 0 && <Text style={{ color: '#666' }}>Sin reseñas aún</Text>}
+      {d.reviews.length === 0 && <Text style={s.muted}>Sin reseñas aún</Text>}
       {d.reviews.map((x, i) => (
         <View key={i} style={{ gap: 2 }}>
-          <Text style={{ color: '#F5A623' }}>{'★'.repeat(x.rating)}<Text style={{ color: '#ccc' }}>{'★'.repeat(5 - x.rating)}</Text></Text>
+          <Text style={{ color: colors.ink }}>{'★'.repeat(x.rating)}<Text style={{ color: colors.border }}>{'★'.repeat(5 - x.rating)}</Text></Text>
           {!!x.comment && <Text>{x.comment}</Text>}
-          <Text style={{ color: '#666' }}>{new Date(x.created_at).toLocaleDateString('es-PE')}</Text>
+          <Text style={s.muted}>{new Date(x.created_at).toLocaleDateString('es-PE')}</Text>
         </View>
       ))}
       <Button title="Solicitar servicio" disabled={!category || !district}

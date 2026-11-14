@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, ScrollView, Text, View } from 'react-native';
-import { Button, Field, s } from '@/components/ui';
+import { Button, Field, colors, s } from '@/components/ui';
 import { amountError, parseAmount } from '@/lib/inbox';
 import { errorMessage, getRequestContact, setFinalPrice, statusLabel, transitionRequest, type RequestStatus } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
@@ -57,15 +57,15 @@ export default function RequestDetail() {
     run(() => fn(n));
   };
 
-  if (!req) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!req) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   const st = req.status;
   const amountField = <Field label="Monto cobrado (S/)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" error={amountErr} />;
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <Text style={s.title}>{statusLabel(st)}</Text>
       <Text>{req.description}</Text>
-      <Text style={{ color: '#666' }}>{new Date(req.scheduled_at).toLocaleString('es-PE')}</Text>
+      <Text style={s.muted}>{new Date(req.scheduled_at).toLocaleString('es-PE')}</Text>
       {photos.map((u) => <Image key={u} source={{ uri: u }} style={{ width: '100%', height: 200, borderRadius: 8 }} />)}
 
       {st === 'pendiente' && (

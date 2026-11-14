@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text } from 'react-native';
-import { s } from '@/components/ui';
+import { colors, s } from '@/components/ui';
 import { errorMessage, statusLabel, type RequestStatus } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
 
@@ -22,7 +22,7 @@ export default function MyRequests() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  if (!rows && !err) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!rows && !err) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   return (
     <FlatList
       data={rows ?? []}
@@ -33,9 +33,9 @@ export default function MyRequests() {
       ListEmptyComponent={<Text>Aún no tienes solicitudes.</Text>}
       renderItem={({ item }) => (
         <Pressable onPress={() => router.push({ pathname: '/(client)/request/[id]', params: { id: item.id } })}
-          style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, gap: 4 }}>
+          style={[s.card, { gap: 4 }]}>
           <Text numberOfLines={2}>{item.description}</Text>
-          <Text style={{ color: '#666' }}>{new Date(item.scheduled_at).toLocaleString('es-PE')} · {statusLabel(item.status)}</Text>
+          <Text style={s.muted}>{new Date(item.scheduled_at).toLocaleString('es-PE')} · {statusLabel(item.status)}</Text>
         </Pressable>
       )}
     />

@@ -12,7 +12,7 @@ export default function Role() {
   if (role === 'proveedor') return <Redirect href="/onboarding/provider" />;
   return (
     <ScrollView contentContainerStyle={s.screen}>
-      <Text style={s.title}>¿Cómo quieres usar BigKid?</Text>
+      <Text style={s.title}>¿Cómo quieres usar Bigkid?</Text>
       <Button title="Busco un servicio (cliente)" onPress={() => router.push('/onboarding/client')} />
       <Button title="Ofrezco servicios (proveedor)" onPress={() => router.push('/onboarding/provider')} secondary />
       <Button title="Cerrar sesión" onPress={() => supabase.auth.signOut()} secondary />

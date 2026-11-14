@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
+import { stackOptions } from '@/components/ui';
 
 export default function ClientLayout() {
   return (
-    <Stack>
+    <Stack screenOptions={stackOptions}>
       <Stack.Screen name="index" options={{ title: 'Inicio' }} />
       <Stack.Screen name="providers" options={{ title: 'Proveedores' }} />
       <Stack.Screen name="provider/[id]" options={{ title: 'Proveedor' }} />

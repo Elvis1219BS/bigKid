@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { Button, Field, s } from '@/components/ui';
+import { Button, Field, colors, s } from '@/components/ui';
 import { createReview, errorMessage, getRequestContact, statusLabel, transitionRequest, type RequestStatus } from '@/lib/requests';
 import { validRating } from '@/lib/schedule';
 import { supabase } from '@/lib/supabase';
@@ -48,15 +48,15 @@ export default function ClientRequestDetail() {
     try { await fn(); } catch (e: any) { Alert.alert('Error', errorMessage(e)); } finally { await load(); setBusy(false); }
   };
 
-  if (!req) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!req) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   const st = req.status;
   const other = () => router.push({ pathname: '/(client)/providers', params: { category: String(req.category_id), district: String(req.district_id) } });
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <Text style={s.title}>{statusLabel(st)}</Text>
       <Text>{req.description}</Text>
-      <Text style={{ color: '#666' }}>{new Date(req.scheduled_at).toLocaleString('es-PE')}</Text>
+      <Text style={s.muted}>{new Date(req.scheduled_at).toLocaleString('es-PE')}</Text>
       {photos.map((u) => <Image key={u} source={{ uri: u }} style={{ width: '100%', height: 200, borderRadius: 8 }} />)}
 
       {(st === 'pendiente' || st === 'aceptada') && (
@@ -81,7 +81,7 @@ export default function ClientRequestDetail() {
           <View style={s.row}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} accessibilityLabel={`${n} estrellas`} onPress={() => setRating(n)}>
-                <Text style={{ fontSize: 32, color: n <= rating ? '#F5A623' : '#ccc' }}>★</Text>
+                <Text style={{ fontSize: 32, color: n <= rating ? colors.ink : colors.border }}>★</Text>
               </Pressable>
             ))}
           </View>

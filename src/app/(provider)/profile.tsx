@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
-import { Button, Field, s } from '@/components/ui';
+import { Button, Field, chip, chipText, colors, s } from '@/components/ui';
 import { amountError, parseAmount } from '@/lib/inbox';
 import { errorMessage } from '@/lib/requests';
 import { useAuth } from '@/lib/session';
@@ -95,17 +95,17 @@ export default function Profile() {
     }
   };
 
-  if (!ready) return <ActivityIndicator style={{ flex: 1 }} />;
+  if (!ready) return <ActivityIndicator color={colors.ink} style={{ flex: 1 }} />;
   const shown = newPhoto?.uri ?? photoUrl;
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       {shown && <Image source={{ uri: shown }} style={{ width: 96, height: 96, borderRadius: 48 }} />}
       <Button title="Cambiar foto" onPress={pick} secondary />
       <Field label="Descripción" value={bio} onChangeText={setBio} multiline autoCapitalize="sentences" />
       <Text style={s.label}>Servicios y precio desde (S/)</Text>
       {cats.map((c) => (
         <View key={c.id} style={s.row}>
-          <Switch value={c.id in prices}
+          <Switch trackColor={{ true: colors.ink, false: colors.border }} thumbColor={colors.card} value={c.id in prices}
             onValueChange={(on) => setPrices((p) => { const n = { ...p }; if (on) n[c.id] = ''; else delete n[c.id]; return n; })} />
           <Text style={{ flex: 1 }}>{c.name}</Text>
           {c.id in prices && (
@@ -121,8 +121,8 @@ export default function Profile() {
           return (
             <Pressable key={d.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
               onPress={() => setSelDists((p) => { const n = new Set(p); if (on) n.delete(d.id); else n.add(d.id); return n; })}
-              style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: '#208AEF', backgroundColor: on ? '#208AEF' : 'transparent' }}>
-              <Text style={{ color: on ? '#fff' : '#208AEF' }}>{d.name}</Text>
+              style={chip(on)}>
+              <Text style={chipText(on)}>{d.name}</Text>
             </Pressable>
           );
         })}

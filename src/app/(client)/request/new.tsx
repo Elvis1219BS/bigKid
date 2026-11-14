@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { Button, chip, Field, s } from '@/components/ui';
+import { Button, Field, chip, chipText, s } from '@/components/ui';
 import { createRequest, errorMessage } from '@/lib/requests';
 import { buildScheduledAt, HOURS, nextDays } from '@/lib/schedule';
 import { useAuth } from '@/lib/session';
@@ -66,14 +66,14 @@ export default function NewRequest() {
   };
 
   return (
-    <ScrollView contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={[s.screen, { justifyContent: 'flex-start' }]}>
       <Field label="¿Qué necesitas?" value={description} onChangeText={setDescription} multiline autoCapitalize="sentences" error={errs.description} />
       <Field label="Dirección" value={address} onChangeText={setAddress} autoCapitalize="sentences" error={errs.address} />
       <Text style={s.label}>Día</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {nextDays(new Date()).map((d) => (
           <Pressable key={d.getTime()} onPress={() => setDay(d)} style={chip(day?.getTime() === d.getTime())}>
-            <Text style={{ color: day?.getTime() === d.getTime() ? '#fff' : '#000' }}>{dayLabel(d)}</Text>
+            <Text style={chipText(day?.getTime() === d.getTime())}>{dayLabel(d)}</Text>
           </Pressable>
         ))}
       </View>
@@ -81,7 +81,7 @@ export default function NewRequest() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {HOURS.map((h) => (
           <Pressable key={h} onPress={() => setHour(h)} style={chip(hour === h)}>
-            <Text style={{ color: hour === h ? '#fff' : '#000' }}>{h}:00</Text>
+            <Text style={chipText(hour === h)}>{h}:00</Text>
           </Pressable>
         ))}
       </View>
@@ -94,7 +94,7 @@ export default function NewRequest() {
           </Pressable>
         ))}
       </View>
-      {photos.length > 0 && <Text style={{ color: '#666' }}>Toca una foto para quitarla</Text>}
+      {photos.length > 0 && <Text style={s.muted}>Toca una foto para quitarla</Text>}
       {photos.length < 3 && <Button title="Agregar foto" secondary disabled={busy} onPress={pick} />}
       <Button title={busy ? 'Enviando...' : 'Enviar solicitud'} disabled={busy} onPress={submit} />
     </ScrollView>
