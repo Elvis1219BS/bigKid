@@ -13,7 +13,7 @@ import { timelineSteps } from '@/lib/timeline';
 import { whatsappUrl } from '@/lib/whatsapp';
 
 const COLS = 'id, description, scheduled_at, status, photo_urls, category_id, district_id, offering_name, offering_price, visit_fee, quoted_price, final_price, outcome, flagged, visit_scheduled_at, visit_on_way_at, visited_at, confirmed_at, on_way_at, started_at, completed_at';
-type Quote = { price: number; note: string | null; after_visit: boolean };
+type Quote = { price: number; note: string | null; after_visit: boolean; count: number };
 
 export default function ClientRequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,7 +44,8 @@ export default function ClientRequestDetail() {
         setPhotos((r.data ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : [])));
       }
       const q = await supabase.from('quotes').select('price, note, after_visit').eq('request_id', id).eq('status', 'vigente').maybeSingle();
-      setQuote(q.data);
+      const n = await supabase.from('quotes').select('id').eq('request_id', id);
+      setQuote(q.data ? { ...q.data, count: n.data?.length ?? 1 } : null);
       setPhone((await getRequestContact(id))?.[0]?.provider_phone ?? null);
       if (data.status === 'completada') {
         const r = await supabase.from('reviews').select('request_id').eq('request_id', id).maybeSingle();
@@ -105,7 +106,9 @@ export default function ClientRequestDetail() {
           {quote.after_visit && fee != null && <Text style={s.muted}>Incluye el costo de la visita de S/ {fee}</Text>}
           <Button title="Aceptar cotización" disabled={busy} onPress={() => run(() => respondQuote(req.id, true))} />
           <Button title="Rechazar" secondary disabled={busy} onPress={() => quote.after_visit
-            ? confirm('Rechazar cotización', `Si rechazas, se cerrará el servicio y se cobrará la visita de S/ ${fee}`, () => respondQuote(req.id, false))
+            ? confirm('Rechazar cotización', quote.count >= 2
+              ? `Si rechazas, se cerrará el servicio y se cobrará la visita de S/ ${fee}`
+              : 'El proveedor podrá enviarte una nueva cotización.', () => respondQuote(req.id, false))
             : run(() => respondQuote(req.id, false))} />
         </View>
       )}

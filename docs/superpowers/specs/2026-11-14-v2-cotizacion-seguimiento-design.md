@@ -117,7 +117,7 @@ El trigger existente en `service_requests` basta: un INSERT es una solicitud nue
 | → confirmada | proveedor | Cotización aceptada |
 | → en_curso | cliente | Trabajo iniciado |
 | → completada | cliente | Servicio terminado: deja tu reseña (en el cierre con solo visita: "Visita cerrada") |
-| → rechazada / expirada | cliente y proveedor | como hoy |
+| → rechazada / expirada | cliente y proveedor; excepción: rechazada tras rechazo del cliente (desde cotizada/visita_propuesta) avisa solo al proveedor | como hoy |
 | → cancelada | ambos | como hoy |
 
 ### 5.5 App: cliente
