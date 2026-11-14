@@ -1,8 +1,9 @@
 begin;
-select plan(28);
+select plan(41);
 
 select tests.create_user('cliente', '+51933333331') as c1 \gset
 select tests.create_user('cliente', '+51933333332') as c3 \gset
+select tests.create_approved_provider(1, 1) as pb \gset
 select tests.create_approved_provider(1, 1) as pa \gset
 select tests.create_user('proveedor', '+51911111131') as pp \gset
 insert into providers(profile_id,type,display_name,document_number,status) values (:'pp','independiente','Pend','11111131','pendiente');
@@ -76,6 +77,43 @@ reset role;
 select tests.authenticate_as(:'pa');
 select lives_ok(format($$select set_final_price(%L, 80)$$, :'r3'), 'set_final_price works once');
 select throws_ok(format($$select set_final_price(%L, 90)$$, :'r3'), 'transicion_invalida', 'second set_final_price throws');
+
+reset role;
+select tests.authenticate_as(:'c1');
+select throws_ok(format($$select create_request(%L,1,1,'x','y', now() + interval '1 day', array[%L])$$, :'pa', :'c3' || '/v.jpg'), 'datos_incompletos', 'foreign photo path rejected');
+select throws_ok(format($$select create_request(%L,1,1,'x','y', now() + interval '1 day', array[%L,%L,%L,%L])$$, :'pa', :'c1'||'/1', :'c1'||'/2', :'c1'||'/3', :'c1'||'/4'), 'datos_incompletos', 'more than 3 photos rejected');
+select throws_ok(format($$select create_request(%L,1,2,'x','y', now() + interval '1 day', '{}')$$, :'pa'), 'proveedor_no_disponible', 'district not covered rejected');
+select create_request(:'pa',1,1,'R4','Calle 4', now() + interval '1 day', '{}') as r4 \gset
+select create_request(:'pa',1,1,'R5','Calle 5', now() + interval '1 day', '{}') as r5 \gset
+select create_request(:'pa',1,1,'R6','Calle 6', now() + interval '1 day', '{}') as r6 \gset
+
+reset role;
+select tests.authenticate_as(:'pa');
+select transition_request(:'r4','aceptada');
+select transition_request(:'r5','aceptada');
+select lives_ok(format($$select transition_request(%L,'rechazada')$$, :'r6'), 'provider rejects pendiente');
+select is((select status from service_requests where id = :'r6'), 'rechazada'::request_status, 'status rechazada');
+select throws_ok(format($$select transition_request(%L,'completada',100001)$$, :'r5'), 'monto_invalido', 'price over limit rejected');
+
+reset role;
+select tests.authenticate_as(:'pb');
+select throws_ok(format($$select transition_request(%L,'aceptada')$$, :'r6'), 'transicion_invalida', 'uninvolved provider cannot transition');
+select throws_ok(format($$select set_final_price(%L, 50)$$, :'r4'), 'transicion_invalida', 'other provider cannot set price');
+
+reset role;
+select tests.authenticate_as(:'c1');
+select transition_request(:'r4','completada');
+select lives_ok(format($$select transition_request(%L,'cancelada')$$, :'r5'), 'client cancels accepted');
+select is((select status from service_requests where id = :'r5'), 'cancelada'::request_status, 'status cancelada');
+select throws_ok(format($$select set_final_price(%L, 50)$$, :'r4'), 'transicion_invalida', 'client cannot set price');
+
+reset role;
+select tests.authenticate_as(:'pa');
+select throws_ok(format($$select set_final_price(%L, 0)$$, :'r4'), 'monto_invalido', 'price zero rejected');
+
+reset role;
+select set_config('role','authenticated',true), set_config('request.jwt.claims',null,true);
+select throws_ok(format($$select create_request(%L,1,1,'x','y', now() + interval '1 day', '{}')$$, :'pa'), 'acceso_denegado', 'null uid rejected');
 
 select * from finish();
 rollback;

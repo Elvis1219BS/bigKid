@@ -11,15 +11,22 @@ create function create_request(p_provider_id uuid, p_category_id int, p_district
 language plpgsql security definer set search_path = public as $$
 declare v_id uuid;
 begin
+  if auth.uid() is null then raise exception 'acceso_denegado'; end if;
   if not exists (select 1 from profiles where id = auth.uid() and role = 'cliente') then
     raise exception 'acceso_denegado';
   end if;
   if not exists (select 1 from providers p join provider_services s on s.provider_id = p.profile_id
+                 join provider_districts d on d.provider_id = p.profile_id and d.district_id = p_district_id
                  where p.profile_id = p_provider_id and p.status = 'aprobado' and s.category_id = p_category_id) then
     raise exception 'proveedor_no_disponible';
   end if;
   if p_scheduled_at is null or p_scheduled_at <= now() then raise exception 'fecha_invalida'; end if;
   if coalesce(btrim(p_description), '') = '' or coalesce(btrim(p_address), '') = '' then
+    raise exception 'datos_incompletos';
+  end if;
+  -- Photos must live in the caller's own storage folder (storage read policy trusts photo_urls).
+  if cardinality(coalesce(p_photo_urls, '{}')) > 3
+     or exists (select 1 from unnest(coalesce(p_photo_urls, '{}')) u where split_part(u, '/', 1) <> auth.uid()::text) then
     raise exception 'datos_incompletos';
   end if;
   insert into service_requests (client_id, provider_id, category_id, district_id, description, address, scheduled_at, photo_urls)
@@ -34,6 +41,7 @@ declare
   r service_requests;
   v_role user_role;
 begin
+  if auth.uid() is null then raise exception 'acceso_denegado'; end if;
   select * into r from service_requests where id = p_request_id for update;
   if not found or auth.uid() not in (r.client_id, r.provider_id) then raise exception 'transicion_invalida'; end if;
   v_role := case when auth.uid() = r.provider_id then 'proveedor' else 'cliente' end;
@@ -43,6 +51,7 @@ begin
     raise exception 'transicion_invalida';
   end if;
   if p_to = 'completada' and v_role = 'proveedor' and p_final_price is null then raise exception 'monto_requerido'; end if;
+  if p_final_price is not null and (p_final_price <= 0 or p_final_price > 100000) then raise exception 'monto_invalido'; end if;
 
   update service_requests set
     status = p_to,
@@ -57,6 +66,8 @@ end $$;
 create function set_final_price(p_request_id uuid, p_price numeric) returns void
 language plpgsql security definer set search_path = public as $$
 begin
+  if auth.uid() is null then raise exception 'acceso_denegado'; end if;
+  if p_price is null or p_price <= 0 or p_price > 100000 then raise exception 'monto_invalido'; end if;
   update service_requests set final_price = p_price
   where id = p_request_id and provider_id = auth.uid() and status = 'completada' and final_price is null;
   if not found then raise exception 'transicion_invalida'; end if;
@@ -67,6 +78,7 @@ returns table(client_name text, client_phone text, provider_phone text, address 
 language plpgsql security definer set search_path = public as $$
 declare r service_requests; v_open boolean;
 begin
+  if auth.uid() is null then raise exception 'acceso_denegado'; end if;
   select * into r from service_requests where id = p_request_id;
   if not found or auth.uid() not in (r.client_id, r.provider_id) then raise exception 'acceso_denegado'; end if;
   v_open := r.status in ('aceptada','completada');
